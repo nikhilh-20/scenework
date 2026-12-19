@@ -1,0 +1,13 @@
+# Personal data: profile, transcripts, cards, grades and logs stay local.
+data/
+# Book files are copyrighted input, not source code.
+*.epub
+*.pdf
+# Tests that run on one specific book file kept on this machine.
+tests/local/
+__pycache__/
+.pytest_cache/
+.build-progress.md
+.build-specs/
+.claude/scheduled_tasks.lock
+.venv/

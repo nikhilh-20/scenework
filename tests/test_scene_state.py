@@ -1,0 +1,234 @@
+import json
+import re
+
+import pytest
+
+from bookpractice import config, scene_state, storage
+from bookpractice.errors import BookError
+
+SLUG = "demo"
+SCENE = "s20260101-000001-aaaa"
+
+
+def test_a_new_scene_id_has_the_required_form_and_is_random():
+    ids = {scene_state.new_scene_id() for _ in range(50)}
+    assert all(re.fullmatch(config.SCENE_ID_PATTERN, scene_id) for scene_id in ids)
+    assert len(ids) > 1
+
+
+@pytest.mark.parametrize("bad", ["", "s20260101-000001-AAAA", "s20260101-000001-aaa", "x20260101-000001-aaaa",
+                                 "../s20260101-000001-aaaa", None, 5])
+def test_an_invalid_scene_id_is_rejected(bad):
+    with pytest.raises(BookError, match="scene id is not valid"):
+        storage.validate_scene_id(bad)
+
+
+def test_create_and_load_a_state(data_dir):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    assert set(state) == set(config.SCENE_STATE_KEYS)
+    assert state["status"] == "pending" and state["brief_attempts"] == 0
+    assert scene_state.load_state(data_dir, SLUG, SCENE) == state
+
+
+def test_a_state_with_an_unknown_status_is_an_error(data_dir):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state["status"] = "sleeping"
+    storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), state)
+    with pytest.raises(BookError, match="unknown status"):
+        scene_state.load_state(data_dir, SLUG, SCENE)
+
+
+@pytest.mark.parametrize("change", [{"extra": 1}, {"slug": "other"}, {"scene_id": "s20260101-000009-ffff"}])
+def test_a_state_with_extra_keys_or_wrong_names_is_damaged(data_dir, change):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), {**state, **change})
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_state(data_dir, SLUG, SCENE)
+
+
+def test_a_state_with_a_missing_key_is_damaged(data_dir):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    del state["created"]
+    storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), state)
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_state(data_dir, SLUG, SCENE)
+
+
+ALLOWED = [("pending", "ready"), ("pending", "abandoned"), ("ready", "playing"),
+           ("ready", "abandoned"), ("playing", "ended"), ("playing", "abandoned"), ("ended", "finished"),
+           ("ended", "abandoned")]
+
+
+@pytest.mark.parametrize("old,new", ALLOWED)
+def test_allowed_transitions_are_saved(data_dir, old, new):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state["status"] = old
+    scene_state.transition(data_dir, state, new)
+    assert scene_state.load_state(data_dir, SLUG, SCENE)["status"] == new
+
+
+@pytest.mark.parametrize("old", sorted(config.SCENE_STATUSES))
+@pytest.mark.parametrize("new", sorted(config.SCENE_STATUSES))
+def test_every_other_transition_is_refused(data_dir, old, new):
+    if (old, new) in ALLOWED:
+        return
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state["status"] = old
+    with pytest.raises(BookError, match="cannot become"):
+        scene_state.transition(data_dir, state, new)
+    assert state["status"] == old
+
+
+def test_the_table_covers_every_status():
+    assert set(scene_state.TRANSITIONS) == set(config.SCENE_STATUSES)
+
+
+def test_list_states_is_oldest_first(data_dir):
+    later = "s20260102-000000-bbbb"
+    scene_state.create_state(data_dir, SLUG, later, "c01-02", "work")
+    scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    assert [s["scene_id"] for s in scene_state.list_states(data_dir, SLUG)] == [SCENE, later]
+    assert scene_state.list_states(data_dir, "other") == []
+
+
+def test_key_round_trip_and_strict_keys(data_dir):
+    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", ["earlier"])
+    key = scene_state.load_key(data_dir, SLUG, SCENE)
+    assert key == {"schema_version": 1, "scene_id": SCENE, "card": {"technique": "T"},
+                   "setting": "work", "previous_scenes": ["earlier"]}
+    key["extra"] = 1
+    storage.write_json_atomic(storage.scene_key_path(data_dir, SLUG, SCENE), key)
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_key(data_dir, SLUG, SCENE)
+
+
+def pending_file(data_dir, **change):
+    """Write pending_brief.json for SCENE of book demo, with optional changes to its content."""
+    brief = storage.scene_brief_path(data_dir, SLUG, SCENE).resolve()
+    content = {"scene_id": SCENE, "brief_path": str(brief), **change}
+    storage.write_json_atomic(storage.pending_brief_path(data_dir), content)
+    return brief
+
+
+def test_pending_brief_round_trip(data_dir):
+    brief = storage.scene_brief_path(data_dir, SLUG, SCENE).resolve()
+    assert scene_state.read_pending_brief(data_dir) is None
+    scene_state.write_pending_brief(data_dir, SCENE, brief)
+    assert scene_state.read_pending_brief(data_dir) == {"scene_id": SCENE, "brief_path": str(brief)}
+
+
+def test_pending_brief_is_cleared_only_for_its_own_scene(data_dir):
+    pending_file(data_dir)
+    scene_state.clear_pending_brief(data_dir, SLUG, "s20260101-000009-ffff")
+    assert storage.pending_brief_path(data_dir).is_file()
+    scene_state.clear_pending_brief(data_dir, SLUG, SCENE)
+    assert not storage.pending_brief_path(data_dir).exists()
+    scene_state.clear_pending_brief(data_dir, SLUG, SCENE)      # nothing to clear: no error
+
+
+@pytest.mark.parametrize("content", [
+    {"scene_id": SCENE},                                               # missing key
+    {"scene_id": SCENE, "brief_path": "/x", "extra": 1},               # extra key
+    {"scene_id": 5, "brief_path": "/x"},                               # not text
+    {"scene_id": SCENE, "brief_path": ["/x"]},
+])
+def test_pending_brief_needs_exactly_its_two_text_keys(data_dir, content):
+    storage.write_json_atomic(storage.pending_brief_path(data_dir), content)
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.read_pending_brief(data_dir)
+
+
+@pytest.mark.parametrize("make_path", [
+    lambda d: "relative/s20260101-000001-aaaa.brief.json",
+    lambda d: "/etc/passwd",
+    lambda d: str(d.resolve() / "profile.json"),
+    lambda d: str(d.resolve() / "books/demo/scenes/other.brief.json"),
+    lambda d: str(d.resolve() / "books/demo/scenes/s20260101-000009-ffff.brief.json"),   # another scene
+    lambda d: str(d.resolve() / "books/demo/scenes/s20260101-000001-aaaa.key.json"),
+    lambda d: str(d.resolve() / "books/demo/cards/s20260101-000001-aaaa.brief.json"),
+    lambda d: str(d.resolve() / "books/demo/scenes/../scenes/s20260101-000001-aaaa.brief.json"),
+    lambda d: str(d.resolve() / "books/../books/demo/scenes/s20260101-000001-aaaa.brief.json"),
+    lambda d: str(d.resolve() / "books/Demo/scenes/s20260101-000001-aaaa.brief.json"),     # not a slug
+    lambda d: str(d.resolve() / "books/demo/x/scenes/s20260101-000001-aaaa.brief.json"),
+    lambda d: str(d.resolve().parent / "other/books/demo/scenes/s20260101-000001-aaaa.brief.json"),
+    lambda d: "",
+    lambda d: "/",
+])
+def test_pending_brief_path_must_be_the_scenes_brief_file_of_that_scene(data_dir, make_path):
+    pending_file(data_dir, brief_path=make_path(data_dir))
+    with pytest.raises(BookError):
+        scene_state.read_pending_brief(data_dir)
+
+
+def test_pending_brief_with_an_invalid_scene_id_is_an_error(data_dir):
+    pending_file(data_dir, scene_id="../x")
+    with pytest.raises(BookError, match="scene id is not valid"):
+        scene_state.read_pending_brief(data_dir)
+
+
+@pytest.mark.parametrize("content", [
+    "{broken",
+    json.dumps({"scene_id": SCENE}),
+    json.dumps({"scene_id": SCENE, "brief_path": "/etc/passwd"}),
+    json.dumps([1]),
+])
+def test_clearing_a_damaged_pending_brief_supersedes_it_and_logs_it(data_dir, content):
+    storage.pending_brief_path(data_dir).parent.mkdir(parents=True, exist_ok=True)
+    storage.pending_brief_path(data_dir).write_text(content)
+    scene_state.clear_pending_brief(data_dir, SLUG, SCENE)
+    assert not storage.pending_brief_path(data_dir).exists()
+    [kept] = list((data_dir / "superseded").glob("*pending_brief.json"))
+    assert kept.read_text() == content
+    [record] = [json.loads(line) for line in storage.checks_log_path(data_dir, SLUG).read_text().splitlines()]
+    assert record["check"] == "file_superseded" and record["scene_id"] == SCENE
+    assert record["old_path"] == str(storage.pending_brief_path(data_dir)) and record["new_path"] == str(kept)
+
+
+def test_scene_in_play(data_dir):
+    data_dir.mkdir(parents=True)
+    assert not scene_state.scene_in_play(data_dir)
+    (data_dir / "pending_brief.json").write_text("{}")
+    assert scene_state.scene_in_play(data_dir)
+    (data_dir / "pending_brief.json").unlink()
+    (data_dir / "active_scene.json").write_text("{}")
+    assert scene_state.scene_in_play(data_dir)
+
+
+def test_clear_active_only_for_its_own_scene(data_dir):
+    scene_state.write_active(data_dir, SCENE, SLUG)
+    scene_state.clear_active(data_dir, "s20260101-000009-ffff")
+    assert storage.active_scene_path(data_dir).is_file()
+    scene_state.clear_active(data_dir, SCENE)
+    assert not storage.active_scene_path(data_dir).exists()
+    scene_state.clear_active(data_dir, SCENE)             # nothing to clear: no error
+
+
+def test_every_status_change_is_logged_to_checks(data_dir):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    scene_state.transition(data_dir, state, "ready")
+    scene_state.transition(data_dir, state, "playing")
+    with pytest.raises(BookError):
+        scene_state.transition(data_dir, state, "pending")
+    records = [json.loads(line) for line in storage.checks_log_path(data_dir, SLUG).read_text().splitlines()]
+    assert [(r["check"], r["scene_id"], r["from"], r["to"]) for r in records] == [
+        ("scene_status", SCENE, "pending", "ready"), ("scene_status", SCENE, "ready", "playing")]
+    assert all("time" in r for r in records)
+
+
+def test_read_active_none_and_strict_keys(data_dir):
+    assert scene_state.read_active(data_dir) is None
+    scene_state.write_active(data_dir, SCENE, SLUG)
+    assert scene_state.read_active(data_dir) == {"scene_id": SCENE, "slug": SLUG, "turn": 0,
+                                                 "status": "playing", "end_reason": None}
+    storage.active_scene_path(data_dir).write_text(json.dumps({"scene_id": SCENE}))
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.read_active(data_dir)
+
+
+def test_find_scene_book(data_dir):
+    scene_state.create_state(data_dir, "demo", SCENE, "c01-01", "work")
+    assert storage.find_scene_book(data_dir, SCENE) == "demo"
+    with pytest.raises(BookError, match="No scene found"):
+        storage.find_scene_book(data_dir, "s20260101-000009-ffff")
+    with pytest.raises(BookError, match="not valid"):
+        storage.find_scene_book(data_dir, "../..")

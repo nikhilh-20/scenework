@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!--
+  Source of the three step images in the README's "How to use it" section:
+  docs/images/step-profile.png, step-scene.png and step-grade.png. Each image is one
+  ".card" element below, drawn to look like a Claude Code terminal.
+  The questions in the first card are the ones the /practice skill asks. The profile answers are
+  from a test run with an invented profile. The scene and the grade are from two test runs of the
+  same scene, shortened; the grade is from the earlier run. The people in them are invented.
+  To make a PNG again, screenshot the card with its id (for example #profile) 820 pixels wide at 2x scale.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scenework steps</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; }
+  .card { width: 820px; padding: 22px 26px 24px; margin-bottom: 30px; background: #1e1f24; color: #d9dbe1;
+          font: 14px/1.55 "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace; border-radius: 10px; }
+  .bar { display: flex; gap: 7px; margin-bottom: 16px; }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #4a4d57; display: block; }
+  .you { color: #f4f5f7; background: #2c2e36; border-radius: 6px; padding: 6px 10px; margin: 12px 0; white-space: pre-wrap; }
+  .you::before { content: "> "; color: #8b8f9c; }
+  .claude { margin: 10px 0 10px 18px; position: relative; white-space: pre-wrap; }
+  .claude::before { content: "\25CF"; position: absolute; left: -18px; color: #d97757; }
+  b { color: #fff; }
+  em { color: #a9adb9; }
+  .c { display: block; padding-left: 18px; }
+  .dim { color: #8b8f9c; }
+  .score { color: #f0c36b; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="card" id="profile">
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="you">/practice books/my-book.epub</div>
+  <div class="claude">Before I prepare the book, three questions. I ask them only once.
+
+<b>1. Work.</b> The path of your resume (PDF or DOCX), with your phone number, email and address removed from a copy first. No resume? Just say so. Also: who do you deal with at work, and what are those conversations usually about?
+
+<b>2. Daily life.</b> People outside work, people you buy from or hire, regular activities, and situations that tend to be hard (bargaining, refunds, splitting chores or costs, saying no).
+
+<b>3.</b> What do you want to get better at?
+
+Answer as much or as little of each as you like, and add anything I didn't ask about.</div>
+  <div class="you">1. No resume. I'm a product manager at an online furniture retailer. I deal with engineering leads, the head of customer support, finance and our delivery company. Mostly deadlines, budgets, and who does what first.
+2. My landlord is slow to fix things. My gym keeps upselling personal training. I share chores with a flatmate and often end up doing more.
+3. Staying calm when people push back, and getting them to tell me what is really bothering them.</div>
+  <div class="claude">Saved. Your profile stays on this machine, in the data folder, which git ignores. Preparing the book now…</div>
+</div>
+
+<div class="card" id="scene">
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="you">/practice</div>
+  <div class="claude">You come home at 8pm and find your flatmate Dana by the fridge, still in her coat, looking at the chore list you wrote on the whiteboard this morning: dishes under her name for the third week running. Type "stop" to end the scene.
+
+Oh, nice, a whiteboard. With my name on it. Next to the word 'dishes' three weeks in a row. Did you want to say that to my face, or is the fridge easier?</div>
+  <div class="you">Yeah, that was a bad way to do it. Sounds like it felt like being called out in writing.</div>
+  <div class="claude">Yeah. It did. I walked in, haven't eaten since about one, and the first thing I see is my name up there like a charge sheet. I know the dishes have been piling up, all right? I'm not blind. I just didn't need it spelled out on the fridge.</div>
+  <div class="you">Three weeks in a row?</div>
+  <div class="claude">Yeah. Three weeks. You counted, didn't you? So you know. I'm not arguing with the number. I just don't need it up on the fridge every time I walk in to get some food. Can you just take it down?</div>
+  <div class="you">Seems like it's not really about the dishes.</div>
+  <div class="claude">What's that supposed to mean? No, go on, I'm not having a go. I don't know. Maybe it isn't. It's been a long week. Long month, honestly. I just wanted to walk in, put something in the microwave and not have to deal with anything else today.</div>
+</div>
+
+<div class="card" id="grade">
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="claude"><b>Technique:</b> Labeling        <span class="score">Score: 3 of 3 (used well)</span>
+
+The user labeled Dana's feelings several times, starting with 'Sounds like', 'Seems like' and 'That sounds'. Each label was a short statement, and the user then stopped talking so she could answer. The one weak spot was the follow-up question 'Three weeks in a row?', which sounded like cross-examining and made her defensive again for a moment.
+
+<b>"Sounds like it felt like being called out in writing."</b><em class="c">A label right at the start, aimed at her obvious upset. Nothing followed it.</em>
+<b>"Three weeks in a row?"</b><em class="c">A probing question that went back over the chore count. It isn't a label.</em>
+<b>"Two people gone and nobody replacing them. That sounds exhausting."</b><em class="c">Repeats her words back, then labels her exhaustion. It made her soften fully.</em>
+<b>Partner:</b> stayed in character and was fair. Dana got defensive at the cross-examining question and opened up when the labels rang true.
+
+<span class="dim">Next: a better version of this same conversation. You can overrule the score or undo the grade.</span></div>
+</div>
+
+</body>
+</html>
