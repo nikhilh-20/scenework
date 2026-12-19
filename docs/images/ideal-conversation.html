@@ -1,113 +1,66 @@
 <!DOCTYPE html>
 <!--
-  Source of docs/images/ideal-conversation.png, the example shown at the top of the README.
-  It is one ideal conversation as the /practice skill shows it after a graded scene: the other
-  person's lines, the better lines for the user with a note on each, and the user's real line
-  from the scene under the first three. The scene's names and details are invented.
-  To make the PNG again, take a full-page screenshot of this file 820 pixels wide at 2x scale.
+  Source of docs/images/ideal-conversation.png, the example at the top of the README.
+  It shows one ideal conversation the way the /practice skill prints it in Claude Code after a
+  graded scene: the other person's lines, better lines for the user with a note under some of them,
+  the user's real line from the scene where one was replaced, and the takeaway. The scene's names
+  and details are invented. The terminal look is drawn in HTML, as in docs/images/steps.html.
+  To make the PNG again, screenshot the ".card" element 820 pixels wide at 2x scale.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Ideal conversation example</title>
 <style>
-  :root {
-    --ink: #1d1f23; --muted: #5d636e; --line: #e3e5e9; --page: #f6f7f9;
-    --them: #ffffff; --you: #2f5bd3; --note: #43506a; --said: #a23b3b; --said-bg: #fbeeee;
-  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); font: 15px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
-  .card { width: 820px; padding: 28px 32px 30px; }
-  header { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 18px; }
-  .tags { display: flex; gap: 8px; margin-bottom: 8px; }
-  .tag { font-size: 12px; font-weight: 600; letter-spacing: .02em; padding: 3px 9px; border-radius: 999px; background: #e9edf7; color: #2c3f73; }
-  .tag.score { background: #fdf1dc; color: #7a4d00; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  .scene { color: var(--muted); margin: 0; }
-  .row { display: flex; margin: 10px 0; }
-  .row.you { justify-content: flex-end; }
-  .bubble { max-width: 76%; padding: 10px 14px; border-radius: 14px; }
-  .them .bubble { background: var(--them); border: 1px solid var(--line); border-top-left-radius: 4px; }
-  .you .bubble { background: var(--you); color: #fff; border-top-right-radius: 4px; }
-  .who { display: block; font-size: 12px; font-weight: 600; margin-bottom: 2px; opacity: .75; }
-  .after { max-width: 76%; margin: -2px 0 12px auto; font-size: 13.5px; }
-  .note { color: var(--note); font-style: italic; margin: 0 4px 4px; }
-  .said { background: var(--said-bg); color: var(--said); border-radius: 8px; padding: 5px 10px; }
-  .said b { font-weight: 600; }
-  .takeaway { margin-top: 20px; padding: 14px 16px; border-radius: 10px; background: #eaf5ee; border: 1px solid #cfe7d7; }
-  .takeaway b { display: block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #2b6a43; margin-bottom: 4px; }
+  body { margin: 0; background: #fff; }
+  .card { width: 820px; padding: 22px 26px 24px; background: #1e1f24; color: #d9dbe1;
+          font: 14px/1.55 "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace; border-radius: 10px; }
+  .bar { display: flex; gap: 7px; margin-bottom: 16px; }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #4a4d57; display: block; }
+  .claude { margin: 10px 0 10px 18px; position: relative; white-space: pre-wrap; }
+  .claude::before { content: "\25CF"; position: absolute; left: -18px; color: #d97757; }
+  b { color: #fff; }
+  em { color: #a9adb9; }
+  .c { display: block; padding-left: 18px; }
+  .said { color: #e48a7a; }
+  .score { color: #f0c36b; font-weight: bold; }
 </style>
 </head>
 <body>
 <div class="card">
-  <header>
-    <div class="tags"><span class="tag">Technique: Mirroring</span><span class="tag score">Your score: 2 of 3</span></div>
-    <h1>How the conversation could have gone</h1>
-    <p class="scene">You are asking Priya, who runs the support team, to accept a monthly spending cap on her team's AI agents.</p>
-  </header>
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="claude"><b>Technique:</b> Mirroring        <span class="score">Score: 2 of 3</span>
 
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>Look, I went through your cost cap proposal. Honestly, it's not going to work for us right now.</div></div>
+Here is how the same conversation could have gone. You are asking Priya, who runs the support team, to accept a monthly spending cap on her team's AI agents.
 
-  <div class="row you"><div class="bubble"><span class="who">You</span>Not going to work for you?</div></div>
-  <div class="after">
-    <p class="note">Repeating her key words as a soft question gets her to explain, and you haven't defended the cap yet.</p>
-    <div class="said"><b>You said:</b> "Why not? A cap is pretty standard."</div>
-  </div>
+<b>Priya:</b> Look, I went through your cost cap proposal. Honestly, it's not going to work for us right now.
 
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>Yeah. A hard shutoff... we've got agents that can't just stop in the middle of the day. And the timing's bad for us. It's just a lot right now.</div></div>
+<b>You:</b> Not going to work for you?<em class="c">Repeating her key words as a soft question gets her to explain, and you haven't defended the cap yet.</em><span class="c said">You said: Why not? A cap is pretty standard.</span>
+<b>Priya:</b> Yeah. A hard shutoff... we've got agents that can't just stop in the middle of the day. And the timing's bad for us. It's just a lot right now.
 
-  <div class="row you"><div class="bubble"><span class="who">You</span>Can't just stop?</div></div>
-  <div class="after">
-    <p class="note">She gave a vague reason and a concrete one; repeating the concrete one pulls out specifics instead of more "it's a lot".</p>
-    <div class="said"><b>You said:</b> "I hear you, but the cap really matters for the budget."</div>
-  </div>
+<b>You:</b> Can't just stop?<em class="c">She gave a vague reason and a concrete one; repeating the concrete one pulls out specifics instead of more "it's a lot".</em><span class="c said">You said: I hear you, but the cap really matters for the budget.</span>
+<b>Priya:</b> No. I mean... some of them, sure, whatever. Not all of them.
 
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>No. I mean... some of them, sure, whatever. Not all of them.</div></div>
+<b>You:</b> Which ones are you worried about?<em class="c">The repeat only got a guarded reply, so a plain open question keeps her going without a yes-or-no she can close on.</em><span class="c said">You said: Would it help if we pushed it back a month?</span>
+<b>Priya:</b> The chat agent, mostly. It answers customers on the website. Look, last spring someone rotated the shared API keys on a Friday night, I don't know if you were around for that. The chat agent went dark for six hours, I found out from a customer on social media, and somehow it was on us for not reading an email nobody reads. And we've got the holiday rush in three weeks, half my team's on the new returns flow, and honestly I don't even know what each agent costs right now because the billing report only comes once a month... anyway. It's a lot.
 
-  <div class="row you"><div class="bubble"><span class="who">You</span>Which ones are you worried about?</div></div>
-  <div class="after">
-    <p class="note">The repeat only got a guarded reply, so a plain open question keeps her going without a yes-or-no she can close on.</p>
-    <div class="said"><b>You said:</b> "Would it help if we pushed it back a month?"</div>
-  </div>
+<b>You:</b> Hang on, I lost you a bit there. With the key change, the chat went down and then you got blamed for it?<em class="c">She jumped between four topics; instead of nodding along, you checked the one that sounded most personal before moving on.</em>
+<b>Priya:</b> Yeah. Basically. I'm not saying your cap would do that. I've just been on the wrong end of one of these before.
 
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>The chat agent, mostly. It answers customers on the website. Look, last spring someone rotated the shared API keys on a Friday night, I don't know if you were around for that. The chat agent went dark for six hours, I found out from a customer on social media, and somehow it was on us for not reading an email nobody reads. And we've got the holiday rush in three weeks, half my team's on the new returns flow, and honestly I don't even know what each agent costs right now because the billing report only comes once a month... anyway. It's a lot.</div></div>
+<b>You:</b> So if the cap shuts off the chat agent in the middle of a busy day, it's your customers who notice, not mine.<em class="c">Saying her fear out loud, without arguing with it, shows you understood the real worry behind the "no".</em>
+<b>Priya:</b> Exactly. You'd get an email about it. I'd get the angry customers. I mean, if it warned us first, that's different. Or for the chat agent, if it alerted instead of stopping.
 
-  <div class="row you"><div class="bubble"><span class="who">You</span>Hang on, I lost you a bit there. With the key change, the chat went down and then you got blamed for it?</div></div>
-  <div class="after">
-    <p class="note">She jumped between four topics; instead of nodding along, you checked the one that sounded most personal before moving on.</p>
-  </div>
+<b>You:</b> Alerted instead of stopping?<em class="c">She just offered her own idea; repeating it lets her build it out so the plan becomes hers.</em>
+<b>Priya:</b> Yeah. Like a warning at eighty percent, and the chat agent never shuts off, it just alerts whoever's on shift. The background stuff, the ticket summaries, you can hard stop those, I honestly don't care. But I can't put anyone on wiring this up before the rush. I just can't.
 
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>Yeah. Basically. I'm not saying your cap would do that. I've just been on the wrong end of one of these before.</div></div>
+<b>You:</b> What if I set it up on the background agents myself, warning at eighty, and the chat agent just gets alerts for now?<em class="c">She named the time crunch as the blocker, so taking the setup work off her plate fits what she said she can live with.</em>
+<b>Priya:</b> If you're doing the setup... I can look at it. But I'm not signing the chat agent up for anything this quarter.
 
-  <div class="row you"><div class="bubble"><span class="who">You</span>So if the cap shuts off the chat agent in the middle of a busy day, it's your customers who notice, not mine.</div></div>
-  <div class="after">
-    <p class="note">Saying her fear out loud, without arguing with it, shows you understood the real worry behind the "no".</p>
-  </div>
+<b>You:</b> Fair. I'll send you a short note on the background agents by Friday, and we pick up the chat agent after the rush.<em class="c">Accepting her limit and naming one small next step gets a real yes without pushing her to commit to more.</em>
+<b>Priya:</b> Okay. Send it over.
 
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>Exactly. You'd get an email about it. I'd get the angry customers. I mean, if it warned us first, that's different. Or for the chat agent, if it alerted instead of stopping.</div></div>
-
-  <div class="row you"><div class="bubble"><span class="who">You</span>Alerted instead of stopping?</div></div>
-  <div class="after">
-    <p class="note">She just offered her own idea; repeating it lets her build it out so the plan becomes hers.</p>
-  </div>
-
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>Yeah. Like a warning at eighty percent, and the chat agent never shuts off, it just alerts whoever's on shift. The background stuff, the ticket summaries, you can hard stop those, I honestly don't care. But I can't put anyone on wiring this up before the rush. I just can't.</div></div>
-
-  <div class="row you"><div class="bubble"><span class="who">You</span>What if I set it up on the background agents myself, warning at eighty, and the chat agent just gets alerts for now?</div></div>
-  <div class="after">
-    <p class="note">She named the time crunch as the blocker, so taking the setup work off her plate fits what she said she can live with.</p>
-  </div>
-
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>If you're doing the setup... I can look at it. But I'm not signing the chat agent up for anything this quarter.</div></div>
-
-  <div class="row you"><div class="bubble"><span class="who">You</span>Fair. I'll send you a short note on the background agents by Friday, and we pick up the chat agent after the rush.</div></div>
-  <div class="after">
-    <p class="note">Accepting her limit and naming one small next step gets a real yes without pushing her to commit to more.</p>
-  </div>
-
-  <div class="row them"><div class="bubble"><span class="who">Priya</span>Okay. Send it over.</div></div>
-
-  <div class="takeaway"><b>Takeaway</b>When someone says no, repeat their key words and then stop talking. If they ramble, don't just agree. Check the part you lost, because that is often where their real worry is.</div>
+<b>Takeaway:</b> When someone says no, repeat their key words and then stop talking. If they ramble, don't just agree. Check the part you lost, because that is often where their real worry is.</div>
 </div>
 </body>
 </html>

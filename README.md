@@ -4,9 +4,9 @@
 
 Give it a book on negotiation or communication. It turns the book's techniques into short roleplay scenes from your own life, grades how you did, and shows you how the same conversation could have gone. It runs in Claude Code on your own machine.
 
-![After a practice scene: the other person's lines, better lines for you with a note on each, what you actually said, and a takeaway](docs/images/ideal-conversation.png)
+![After a practice scene in Claude Code: the other person's lines, better lines for you with notes, what you actually said, and a takeaway](docs/images/ideal-conversation.png)
 
-*One scene after it was graded. The blue lines are the better version; the red boxes are what was actually said in the scene. Names and details are invented.*
+*How it looks in Claude Code after a scene is graded: a better version of the same conversation, a note on the lines that matter, and, in red, what was actually said at that point. Names and details are invented.*
 
 ## Why practice conversations
 
