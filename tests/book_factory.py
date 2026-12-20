@@ -151,6 +151,7 @@ def good_brief(scene_id, **overrides):
              "gives_ground_if": "She feels her client pressure has been heard and sees a safe next step.",
              "holds_if": "She feels brushed off or given vague promises.",
              "leaves_if": "The talk goes in circles, or you waste her time.",
+             "how_they_argue": "She answers what you say and gives her reasons; she eases off once she feels heard.",
              "opening_line": "I need a straight answer: when will it ship?",
              "profile_basis": PROFILE_QUOTE_WORK}
     brief.update(overrides)

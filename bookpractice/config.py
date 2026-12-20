@@ -244,7 +244,8 @@ NO_TECHNIQUES_MESSAGE = "There are no techniques to practise for this book."
 
 # --- Scene brief written by the scenario writer ----------------------------
 BRIEF_FIELDS = ("scene_id", "counterpart_role", "scene", "counterpart_wants", "hidden_concern",
-                "gives_ground_if", "holds_if", "leaves_if", "opening_line", "profile_basis")
+                "gives_ground_if", "holds_if", "leaves_if", "how_they_argue", "opening_line",
+                "profile_basis")
 # The only field that may name the technique or copy the quote is this one,
 # and it is never shown to the roleplay partner.
 BRIEF_PROFILE_BASIS = "profile_basis"

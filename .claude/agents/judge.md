@@ -42,7 +42,10 @@ Also judge the other person (the partner): did they stay in the role the brief d
 ("partner_fair")? A partner who gave in for no reason, or never moved although the brief's
 "gives_ground_if" was met, was not fair. A partner who left while the conversation was
 still going somewhere, or stayed on long after what the brief's "leaves_if" describes had
-happened, was also not fair.
+happened, was also not fair. A partner who argued the way the brief's "how_they_argue"
+describes was in character, even when that was unpleasant. A partner who used pressure
+tactics that field does not describe, or kept them up after what it says makes them ease
+off had happened, was not fair. Older briefs may not have this field.
 
 ## Evidence
 

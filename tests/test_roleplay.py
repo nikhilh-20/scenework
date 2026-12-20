@@ -70,6 +70,7 @@ def test_a_normal_turn_counts_records_the_exact_text_and_adds_the_brief(data_dir
     brief = json.loads(answer.split("BRIEF ")[1].split("\n")[0])
     assert brief["opening_line"] == good_brief(scene)["opening_line"] and "profile_basis" not in brief
     assert brief["leaves_if"] == good_brief(scene)["leaves_if"]
+    assert brief["how_they_argue"] == good_brief(scene)["how_they_argue"]
     assert answer.startswith("TURN 1\n")
 
 
@@ -79,10 +80,23 @@ def test_the_turn_number_goes_up_with_every_message(data_dir, tpl, scene):
     assert [l["turn"] for l in spoken(data_dir, scene)] == [1, 2, 3]
 
 
-def test_the_partner_text_has_no_profile_basis_but_has_leaves_if(data_dir, tpl, scene):
+def test_the_partner_text_has_no_profile_basis_but_has_leaves_if_and_how_they_argue(data_dir, tpl, scene):
     answer = context(prompt(data_dir, tpl, "hello"))
     assert good_brief(scene)["profile_basis"] not in answer and "profile_basis" not in answer
     assert good_brief(scene)["leaves_if"] in answer
+    assert good_brief(scene)["how_they_argue"] in answer
+
+
+def test_an_older_brief_without_how_they_argue_still_plays(data_dir, tpl, scene):
+    # Briefs written before the field existed are never checked again, so a scene that uses one
+    # must still get the brief and the partner's rules on every turn.
+    path = storage.scene_brief_path(data_dir, SLUG, scene)
+    brief = json.loads(path.read_text())
+    del brief["how_they_argue"]
+    path.write_text(json.dumps(brief))
+    answer = context(prompt(data_dir, tpl, "hello"))
+    assert good_brief(scene)["leaves_if"] in answer and "how_they_argue" not in answer.split("BRIEF ")[1].split("\n")[0]
+    assert active(data_dir)["turn"] == 1
 
 
 def test_a_scene_goes_past_ten_turns_without_ending(data_dir, tpl, scene):

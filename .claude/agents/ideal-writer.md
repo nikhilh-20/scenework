@@ -18,6 +18,7 @@ The message that starts you gives a scene id and four file paths. Read them, and
 - the brief file: the person the user talked to, what they want, their hidden concern, when
   they give ground ("gives_ground_if"), when they hold ("holds_if") and
   what would make them leave ("leaves_if"),
+  how they argue and what makes them ease off ("how_they_argue"; older briefs may not have it),
 - the transcript file: the real conversation, one JSON object per line with "speaker"
   ("user" or "partner") and "text",
 - the grade file: the judge's score, summary and comments on the user's lines.
@@ -43,6 +44,11 @@ Real people are not tidy. Use what fits this person:
 - Their patience is limited as the brief's "leaves_if" describes (older briefs may not have
   it; then judge from the rest of the brief). A good conversation keeps
   them in it by staying on the point; it does not drag on.
+
+They argue the way the brief's "how_they_argue" describes (older briefs may not have it;
+then they argue plainly). They use only the pressure tactics it describes, and ease off
+the way they argue as it says when that happens. The better version shows the user handling
+that well.
 
 Include at least one moment where the other person is hard to follow: a long, wandering
 reply, or one that jumps between topics, where it would be easy to lose track of what was

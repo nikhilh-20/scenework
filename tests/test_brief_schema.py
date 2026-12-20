@@ -43,6 +43,21 @@ def test_leaves_if_may_not_name_the_technique():
     assert problems(good_brief(SCENE, leaves_if="uses mirroring (echo)")) != []
 
 
+def test_a_brief_without_how_they_argue_is_rejected():
+    brief = good_brief(SCENE)
+    del brief["how_they_argue"]
+    assert "brief: missing key(s) how_they_argue" in problems(brief)
+
+
+@pytest.mark.parametrize("value", ["", "   ", 5, None, ["a"]])
+def test_how_they_argue_must_be_a_non_empty_string(value):
+    assert any(p.startswith("how_they_argue") for p in problems(good_brief(SCENE, how_they_argue=value)))
+
+
+def test_how_they_argue_may_not_name_the_technique():
+    assert problems(good_brief(SCENE, how_they_argue="uses mirroring (echo)")) != []
+
+
 @pytest.mark.parametrize("value", ["", "   ", 5, None, ["a"]])
 def test_every_field_must_be_a_non_empty_string(value):
     result = problems(good_brief(SCENE, hidden_concern=value))

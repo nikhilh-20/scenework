@@ -43,6 +43,19 @@ you.
   minutes" that would make them leave while the conversation is still getting somewhere. Other
   demands on their time can make them short-tempered when it drags, but while the user is
   making real progress with them, they stay.
+- Write how this person argues, in plain terms of what they do in the conversation. Most
+  people argue plainly: they answer what was said and give their reasons. Then say that.
+  When the card's "when_to_use" is about dealing with someone who shifts blame or pushes
+  their position, or the profile makes such a person likely, give them the tactics such a
+  person really uses: for example pushing the blame onto someone else, moral posturing ("this
+  is not the time for that"), cutting in before the user has finished, ignoring what the user
+  said and repeating their own position, or long rambles that end on their position. Pick
+  the few this person would use; not all of them. Say what makes them ease off, in terms of
+  how a real person reacts (for example "backs off when they see the others in the room are
+  not convinced"), never in terms of a named technique. Keep it consistent with the other fields:
+  a person who pushes does not leave just because the talk goes in circles; they push
+  harder, and leave when the talk turns sour or the user firmly closes it, so "leaves_if"
+  must fit that.
 - Never name the technique, never use the book's terms for it, and never copy the card's
   wording. The brief must not reveal what is being practised.
 
@@ -58,6 +71,7 @@ Write the file at the exact path you were given, once, with ONLY this JSON objec
  "gives_ground_if": "what would make them move, in terms of how a real person reacts",
  "holds_if": "what makes them dig in or hold their position",
  "leaves_if": "what would make them end the conversation and leave, in terms of their own time, patience and mood",
+ "how_they_argue": "how this person argues in this conversation, and what makes them ease off",
  "opening_line": "the first thing the other person says: only the spoken words, with no name label, quotation marks or stage directions",
  "profile_basis": "an exact passage copied from one of the profile's values or from the resume that this scene is built on, 3 to 40 words"}
 

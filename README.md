@@ -30,7 +30,7 @@ The scenes come from your own life. You describe your work (a resume is optional
 ![How Scenework works: once per book, the book is split into chapters, an analyst subagent per chapter writes concept cards, a script checks each card's quote, and a ranker picks the cards that fit your profile. Each session, a scheduler picks a card, a scenario writer builds a scene, a script checks the brief, you play the scene, a fresh judge grades it, a script checks the judge's quotes, and an ideal writer shows a better version of the conversation.](docs/images/architecture.png)
 
 - **Every card is tied to an exact quote** from the book, and a script checks the quote is really there.
-- **The other person never sees the answer key.** They get only the scene brief: who they are, what they want, what they hide, and what would make them give ground or leave.
+- **The other person never sees the answer key.** They get only the scene brief: who they are, what they want, what they hide, how they argue, and what would make them give ground or leave.
 - **The judge did not take part in the scene.** It quotes your own lines as evidence, and a script checks those quotes are in the transcript.
 - Dashed boxes are planned and not built yet.
 

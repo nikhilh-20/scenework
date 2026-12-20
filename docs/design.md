@@ -97,6 +97,7 @@ Reading the diagram: the Ranker's output feeds the Scheduler. The profile also f
 - gives ground if ...,
 - holds if ...,
 - leaves if ... (what would make this person end the conversation, in terms of their own time, patience and mood),
+- how they argue ... (plainly, or with the pressure tactics a real person in the situation would use, such as shifting blame, moral posturing, cutting in, ignoring points and repeating their position, or rambling that ends on it; and what makes them ease off),
 - end conditions (deal, the other person leaves, or the user stops). There is no turn limit.
 
 Concessions depend on what would move a real person, not on whether the user performed a named technique. The answer key is kept separate from the roleplay partner.
@@ -138,7 +139,7 @@ Concessions depend on what would move a real person, not on whether the user per
 
 ## Known limitation
 
-An LLM partner is helpful by default. Left alone, it doesn't get bored, leave, or have somewhere else to be. The brief's "leaves if" rule and the partner's rules push it to lose patience and leave when the conversation goes nowhere, but it still won't react exactly like a real person. Expect the roleplay to be useful for rehearsing how to use a technique and much weaker at teaching how real people will react. Do not add other behavior-simulation features (for example, a numeric patience or interest score) unless the user asks for them.
+An LLM partner is helpful by default. Left alone, it doesn't get bored, leave, or have somewhere else to be. The brief's "leaves if" rule and the partner's rules push it to lose patience and leave when the conversation goes nowhere, but it still won't react exactly like a real person. Expect the roleplay to be useful for rehearsing how to use a technique and much weaker at teaching how real people will react. In text the partner cannot truly interrupt; it can only answer part of a message and talk over the rest, so the time pressure of a live interruption is not reproduced. Do not add other behavior-simulation features (for example, a numeric patience or interest score) unless the user asks for them.
 
 ## Evaluation
 

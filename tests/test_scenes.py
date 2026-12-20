@@ -411,6 +411,17 @@ def test_start_writes_the_active_scene_and_a_transcript_with_the_opening_line(bo
     assert "turn_limit" not in result
 
 
+def test_start_works_with_an_older_brief_without_how_they_argue(book):
+    # Briefs written before the field existed are not checked again when the scene starts.
+    scene_id = ready_scene(book)
+    path = storage.scene_brief_path(book, SLUG, scene_id)
+    brief = json.loads(path.read_text())
+    del brief["how_they_argue"]
+    path.write_text(json.dumps(brief))
+    result = scenes.start_scene(book, scene_id)
+    assert "how_they_argue" not in result["brief"] and result["brief"]["leaves_if"] == brief["leaves_if"]
+
+
 def test_start_prints_the_brief_without_profile_basis(book):
     scene_id = ready_scene(book)
     result = scenes.start_scene(book, scene_id)
