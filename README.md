@@ -20,7 +20,7 @@ Any skill a book teaches that is used while talking to someone. For example:
 
 - **Negotiation:** salary negotiation, asking for a raise, negotiating a job offer, haggling on price, getting a better deal from a vendor or contractor.
 - **Persuasion and influence:** how to convince people, getting buy-in for a proposal, handling a firm "no", winning over a skeptical colleague.
-- **Difficult conversations:** pushing back on your boss, saying no without burning a bridge, handling an upset customer, splitting costs or chores.
+- **Difficult conversations:** pushing back on your boss, saying no without burning a bridge, handling an upset customer, splitting costs or chores, handling someone who shifts the blame onto you, or who talks over you and keeps repeating their position.
 - **Communication skills:** how to talk effectively, active listening, asking good questions, staying on track when the other person rambles, checking what they meant instead of agreeing to something you did not follow.
 
 The scenes come from your own life. You describe your work (a resume is optional) and your daily life once, and every scene is built from what you tell it about the people you deal with.
@@ -64,6 +64,8 @@ You don't need to copy anything into your Claude Code skills folder. The `/pract
 ```
 /practice books/my-book.epub
 ```
+
+or, for a PDF, `/practice books/my-book.pdf`.
 
 EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), because that is how the chapters are found. A PDF without bookmarks is refused with a message saying why. A chapter's heading is looked for on the bookmark's page and on the following pages, up to the page of the next bookmark; if it is not found, the split stops with a message naming the chapter.
 
@@ -111,7 +113,7 @@ The other person follows a written scene brief with their own goals, a hidden co
 
 ### Is it like a real person?
 
-Not fully. The other person is played by an AI. Each one has written limits on their time and patience: if the conversation goes in circles, they get short with you and eventually leave, as a busy person would. It is still an AI and will not react exactly like a real person. Use it to rehearse a technique until it comes to you in the moment; real conversations will still surprise you.
+Not fully. The other person is played by an AI. Each one has written limits on their time and patience, and a written way of arguing. If the conversation goes in circles, a busy person gets short with you and eventually leaves; someone who pushes pushes harder instead. In text they can't really interrupt you: they can only answer the start of your message and talk over the rest. It is still an AI and will not react exactly like a real person. Use it to rehearse a technique until it comes to you in the moment; real conversations will still surprise you.
 
 ### What does it cost?
 
