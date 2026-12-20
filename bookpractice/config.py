@@ -23,6 +23,7 @@ TEXT_FILE_NAME_FORMAT = "{number:02d}" + TEXT_FILE_SUFFIX
 # --- Input file types ------------------------------------------------------
 EPUB_SUFFIX = ".epub"
 PDF_SUFFIX = ".pdf"
+UNSUPPORTED_BOOK_MESSAGE = "Unsupported book file type '{suffix}'. Use an EPUB or a PDF."
 
 # --- Limits for untrusted zip files: EPUB books and DOCX resumes (bytes) ----
 MAX_MEMBER_BYTES = 50 * 1024 * 1024
@@ -35,6 +36,24 @@ NCX_MEDIA_TYPE = "application/x-dtbncx+xml"
 NAV_PROPERTY = "nav"
 OPS_NAMESPACE = "http://www.idpf.org/2007/ops"
 TOC_NAV_TYPE = "toc"
+
+# --- PDF books ---------------------------------------------------------------
+# A book PDF is read page by page into memory. A real book is a few MB; the file limit stops a
+# file that is far larger than any book, and the page limit stops a file with an absurd page count
+# (extracting text from every page takes time and memory in proportion to the page count).
+MAX_BOOK_PDF_BYTES = 100 * 1024 * 1024
+MAX_BOOK_PDF_PAGES = 2000
+# A PDF has one flat run of pages, so all its text is stored under this one document name.
+PDF_DOCUMENT_NAME = "pdf-pages"
+# A letter followed by a hyphen at the end of a line is a word split over two lines.
+PDF_LINE_HYPHEN_PATTERN = r"[^\W\d_]-$"
+PDF_NO_BOOKMARKS_MESSAGE = ("This PDF has no bookmarks, so its chapters cannot be found. "
+                            "Use an EPUB, or a PDF with bookmarks.")
+PDF_ENCRYPTED_MESSAGE = ("The PDF is encrypted in a way this tool cannot read. "
+                         "Save it again without protection, or use an EPUB.")
+PDF_UNREADABLE_MESSAGE = "The PDF could not be read. It may be damaged or protected with a password."
+# pypdf prints its own warnings (for example about a damaged cross-reference table) through this logger.
+PYPDF_LOGGER_NAME = "pypdf"
 
 # --- Blocks of book text ---------------------------------------------------
 HEADING_TAGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
@@ -156,6 +175,8 @@ MAX_RESUME_FILE_BYTES = 10 * 1024 * 1024
 _RESUME_TYPE_NAMES = [suffix.lstrip(".").upper()
                       for suffix in (RESUME_PDF_SUFFIX, RESUME_DOCX_SUFFIX, *RESUME_TEXT_SUFFIXES)]
 RESUME_SUPPORTED_TYPES = ", ".join(_RESUME_TYPE_NAMES[:-1]) + " and " + _RESUME_TYPE_NAMES[-1]
+RESUME_PDF_ENCRYPTED_MESSAGE = ("The PDF is encrypted in a way this tool cannot read. "
+                                "Save it again without protection, or as DOCX.")
 RESUME_OLD_DOC_MESSAGE = "Old .doc files are not supported. Save it as PDF or DOCX and try again."
 RESUME_NO_TEXT_MESSAGE = ("No text was found in the file. It may be a scanned image; "
                           "export it as a PDF with text or as DOCX.")

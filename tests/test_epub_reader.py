@@ -5,6 +5,7 @@ import pytest
 from lxml import etree
 
 from bookpractice import config, epub_reader
+from bookpractice.book_model import Block
 from bookpractice.errors import BookError
 from tests.epub_factory import Toc, build_epub, chapter_body, standard_book, words, xhtml
 
@@ -16,36 +17,6 @@ def read(path):
 def single_doc_book(path, body, **kwargs):
     kwargs.setdefault("toc", [Toc("Start", "d.xhtml")])
     return build_epub(path, documents={"d.xhtml": xhtml(body)}, **kwargs)
-
-
-# --- input file type -----------------------------------------------------------
-
-def test_pdf_is_rejected_with_exact_message(tmp_path):
-    pdf = tmp_path / "book.pdf"
-    pdf.write_bytes(b"%PDF-1.4")
-    with pytest.raises(BookError) as error:
-        epub_reader.require_epub(pdf)
-    assert str(error.value) == "PDF input is not supported yet. Use an EPUB."
-
-
-def test_pdf_suffix_check_ignores_case(tmp_path):
-    with pytest.raises(BookError, match="PDF input is not supported yet"):
-        epub_reader.require_epub(tmp_path / "BOOK.PDF")
-
-
-def test_other_file_type_is_rejected(tmp_path):
-    with pytest.raises(BookError, match="Unsupported book file type '.txt'"):
-        epub_reader.require_epub(tmp_path / "book.txt")
-
-
-def test_missing_epub_file_is_rejected(tmp_path):
-    with pytest.raises(BookError, match="was not found"):
-        epub_reader.require_epub(tmp_path / "nothing.epub")
-
-
-def test_existing_epub_is_accepted(epub_path):
-    standard_book(epub_path)
-    epub_reader.require_epub(epub_path)
 
 
 # --- hostile or broken archives --------------------------------------------------
@@ -697,7 +668,7 @@ def test_uncaptured_count_ignores_script_style_head_and_comments():
 
 def test_uncaptured_count_counts_non_space_characters_of_text_missing_from_blocks():
     root = etree.fromstring(xhtml("<p>l o\nst</p><p>abc</p>").encode())
-    kept = [epub_reader.Block("abc", False)]
+    kept = [Block("abc", False)]
     assert epub_reader._count_uncaptured_chars(root, kept) == 4
 
 
@@ -710,7 +681,7 @@ def test_uncaptured_count_without_a_body_uses_the_whole_document():
 def test_uncaptured_count_ignores_head_text():
     root = etree.fromstring(b'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Long title</title></head>'
                             b"<body><p>a</p></body></html>")
-    assert epub_reader._count_uncaptured_chars(root, [epub_reader.Block("a", False)]) == 0
+    assert epub_reader._count_uncaptured_chars(root, [Block("a", False)]) == 0
 
 
 def test_uncaptured_count_is_logged_per_document(epub_path, caplog):

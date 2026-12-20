@@ -9,9 +9,8 @@ from pathlib import Path
 
 from lxml import etree
 from pypdf import PdfReader
-from pypdf.errors import DependencyError
 
-from bookpractice import config
+from bookpractice import config, pdf_guard
 from bookpractice.errors import BookError
 
 logger = logging.getLogger(__name__)
@@ -29,20 +28,9 @@ def _fail(message, error):
 
 
 def _read_pdf(path):
-    """The text of every page of a PDF, one page after the other.
-
-    pypdf raises many kinds of errors on damaged files (not only its own),
-    so any error from the library is reported as an unreadable file.
-    """
-    try:
+    """The text of every page of a PDF, one page after the other."""
+    with pdf_guard.pdf_errors_as_book_errors(config.RESUME_PDF_ENCRYPTED_MESSAGE, config.PDF_UNREADABLE_MESSAGE):
         return "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
-    except DependencyError as error:
-        # An AES-encrypted PDF (for example one exported with editing restricted) needs the
-        # cryptography package, which this tool does not install.
-        _fail("The PDF is encrypted in a way this tool cannot read. Save it again without protection, "
-              "or as DOCX.", error)
-    except Exception as error:
-        _fail("The PDF could not be read. It may be damaged or protected with a password.", error)
 
 
 def _drop_fallbacks(root):

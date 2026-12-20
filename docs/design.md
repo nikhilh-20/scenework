@@ -65,7 +65,7 @@ Reading the diagram: the Ranker's output feeds the Scheduler. The profile also f
 
 ### Components
 
-**Splitter (script).** Splits the book by chapter and checks the chapters against the contents page. Prefer EPUB over PDF.
+**Splitter (script).** Splits the book by chapter and checks the chapters against the contents page. Prefer EPUB over PDF. A PDF has no contents page, so its bookmarks (outline) are used instead: only leaf bookmarks become chapters, a bookmark points to a page and not to a place on it (the chapter starts at the block whose text matches the bookmark's title, looked for on that page and then on the following pages up to the next bookmark's page, because some bookmarks point a few pages early), and a PDF with no bookmarks is refused. The same checks then run as for an EPUB, so a bookmark whose heading is not found stops the split with a message naming the chapter.
 
 **Book analyst (one subagent per chapter).**
 - Each runs in a clean context and returns a condensed result (about 1,000 to 2,000 tokens).

@@ -22,35 +22,20 @@ import re
 import zipfile
 import zlib
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List
 from urllib.parse import unquote
 
 from lxml import etree
 from lxml import html as lxml_html
 
 from bookpractice import config
+from bookpractice.book_model import Block, Book, TocEntry
 from bookpractice.errors import BookError
 
 logger = logging.getLogger(__name__)
 
 # Errors the zip library raises for a member it cannot decompress.
 _MEMBER_READ_ERRORS = (zipfile.BadZipFile, RuntimeError, NotImplementedError, zlib.error, EOFError)
-
-
-@dataclass(frozen=True)
-class Block:
-    """One paragraph-sized piece of book text."""
-    text: str
-    is_heading: bool
-
-
-@dataclass(frozen=True)
-class TocEntry:
-    """One line of the table of contents: its title and where it points."""
-    title: str
-    path: str
-    anchor: Optional[str]
 
 
 @dataclass(frozen=True)
@@ -71,32 +56,6 @@ class DocumentContent:
     blocks: List[Block]
     anchors: Dict[str, int]
     uncaptured_chars: int    # non-space characters of body text that are in no block
-
-
-@dataclass
-class Book:
-    """Everything the splitter needs from an EPUB, with block positions counted across all pages."""
-    title: Optional[str]
-    author: Optional[str]
-    spine: List[str]
-    blocks: List[Block]
-    anchors: Dict[Tuple[str, str], int]    # (document path, element id) -> global block index
-    doc_starts: Dict[str, int]             # document path -> global index of its first block
-    toc: List[TocEntry]
-
-
-# --- Input file type -------------------------------------------------------
-
-def require_epub(path):
-    """Reject anything that is not an existing EPUB file, before opening it."""
-    path = Path(path)
-    suffix = path.suffix.lower()
-    if suffix == config.PDF_SUFFIX:
-        raise BookError("PDF input is not supported yet. Use an EPUB.")
-    if suffix != config.EPUB_SUFFIX:
-        raise BookError(f"Unsupported book file type '{path.suffix}'. Use an EPUB.")
-    if not path.is_file():
-        raise BookError(f"The book file was not found: {path}.")
 
 
 # --- Zip safety ------------------------------------------------------------

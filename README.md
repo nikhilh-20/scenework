@@ -38,7 +38,7 @@ Full design, with the same diagram in Mermaid: [docs/design.md](docs/design.md).
 
 ## How to use it
 
-You need [Claude Code](https://claude.com/claude-code) on a Claude subscription (no API key), Python 3.10 or newer, macOS or Linux (on Windows, use WSL), and a book as an EPUB file.
+You need [Claude Code](https://claude.com/claude-code) on a Claude subscription (no API key), Python 3.10 or newer, macOS or Linux (on Windows, use WSL), and a book as an EPUB file (preferred) or a PDF that has bookmarks.
 
 **1. Get the code and install it.**
 
@@ -59,11 +59,13 @@ claude
 
 You don't need to copy anything into your Claude Code skills folder. The `/practice` skill, its subagents and its hooks live in this repo's `.claude/` folder, and Claude Code loads them when you start it here. The first time, Claude Code asks whether you trust the folder: say yes, or the hooks that run the scene and the status line won't start. It will also ask, several times, before running a `.venv/bin/python -m bookpractice` command or writing a file under `data/`. Allow them; for the command, pick the option that stops it asking again.
 
-**3. Give it your book.** Make a `books` folder, copy the EPUB into it under a simple name with no spaces (letters, digits, `-` and `_`; git ignores `.epub` files), and type:
+**3. Give it your book.** Make a `books` folder, copy the book into it under a simple name with no spaces (letters, digits, `-` and `_`; git ignores `.epub` and `.pdf` files), and type:
 
 ```
 /practice books/my-book.epub
 ```
+
+EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), because that is how the chapters are found. A PDF without bookmarks is refused with a message saying why. A chapter's heading is looked for on the bookmark's page and on the following pages, up to the page of the next bookmark; if it is not found, the split stops with a message naming the chapter.
 
 **4. Answer three questions, once.** Your work, your daily life, and what you want to get better at. Short answers are fine. A resume (PDF or DOCX) is optional: remove your phone number, email, address and profile links from a copy first, then give its full path (for example `/home/you/cv.pdf`) or a path inside the folder. No `~` and no quotes, and only letters, digits, spaces and `_ . / -` in the path; if it's refused, rename or move the file.
 
@@ -89,7 +91,7 @@ The example screenshots are from test runs with an invented profile, shortened t
 
 ### How do I practice negotiation on my own?
 
-Pick a negotiation book you have as an EPUB file, run `/practice` with it, and play the scenes. Each scene is one conversation with no turn limit: it lasts until you agree, you stop, or the other person runs out of patience and leaves, with a grade and a better version at the end. The techniques you score lowest on come back sooner.
+Pick a negotiation book you have as an EPUB file or a PDF with bookmarks, run `/practice` with it, and play the scenes. Each scene is one conversation with no turn limit: it lasts until you agree, you stop, or the other person runs out of patience and leaves, with a grade and a better version at the end. The techniques you score lowest on come back sooner.
 
 ### Can it help me negotiate my salary or ask for a raise?
 

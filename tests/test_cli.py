@@ -6,6 +6,7 @@ import pytest
 
 from bookpractice import cli, config, splitter, storage
 from tests.epub_factory import standard_book
+from tests.pdf_factory import Mark, chapter_page, write_book_pdf
 
 
 def run_cli(args, capsys):
@@ -23,6 +24,23 @@ def test_success_prints_one_json_line_and_exits_zero(epub_path, data_dir, capsys
                                "skipped": ["Acknowledgments", "Index"]}
 
 
+def test_a_pdf_book_is_split_from_the_command_line(tmp_path, data_dir, capsys):
+    path = write_book_pdf(tmp_path / "book.pdf", [chapter_page(1, "First Idea")], [Mark("1. First Idea", 1)])
+    code, out, err = run_cli(["split", str(path), "--data-dir", str(data_dir)], capsys)
+    assert code == 0 and err == ""
+    assert json.loads(out) == {"book": "book", "chapters": 1, "chapters_with_key_lessons": 0, "skipped": []}
+
+
+def test_pypdf_warnings_about_a_damaged_pdf_stay_out_of_the_user_output(tmp_path, data_dir, capsys):
+    path = write_book_pdf(tmp_path / "book.pdf", [chapter_page(1, "First Idea")], [Mark("1. First Idea", 1)])
+    data = path.read_bytes()
+    marker = data.rindex(b"startxref\n") + len(b"startxref\n")
+    path.write_bytes(data[:marker] + b"7" + data[marker:])      # a wrong cross-reference table offset
+    code, out, err = run_cli(["split", str(path), "--data-dir", str(data_dir)], capsys)
+    assert code == 0 and err == ""
+    assert "startxref" in storage.log_path(data_dir).read_text()
+
+
 def test_success_writes_the_debug_log(epub_path, data_dir, capsys):
     standard_book(epub_path)
     run_cli(["split", str(epub_path), "--data-dir", str(data_dir)], capsys)
@@ -30,11 +48,11 @@ def test_success_writes_the_debug_log(epub_path, data_dir, capsys):
 
 
 def test_book_error_exits_one_with_plain_message(tmp_path, data_dir, capsys):
-    pdf = tmp_path / "b.pdf"
-    pdf.write_bytes(b"%PDF")
-    code, out, err = run_cli(["split", str(pdf), "--data-dir", str(data_dir)], capsys)
+    book = tmp_path / "b.mobi"
+    book.write_bytes(b"x")
+    code, out, err = run_cli(["split", str(book), "--data-dir", str(data_dir)], capsys)
     assert code == 1 and out == ""
-    assert err == ("Could not split the book: PDF input is not supported yet. Use an EPUB. "
+    assert err == ("Could not split the book: Unsupported book file type '.mobi'. Use an EPUB or a PDF. "
                    f"Details are in {storage.log_path(data_dir)}.\n")
     assert "Traceback" not in err
 

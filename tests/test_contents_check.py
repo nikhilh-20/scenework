@@ -1,7 +1,7 @@
 import logging
 
 from bookpractice import config, contents_check
-from bookpractice.epub_reader import Block, TocEntry
+from bookpractice.book_model import Block, TocEntry
 from bookpractice.sections import Chapter, ResolvedEntry
 
 

@@ -8,6 +8,13 @@ from bookpractice import config, storage
 # last-resort handler (including tracebacks) on stderr. The null handler stops that.
 logging.getLogger(config.LOGGER_NAME).addHandler(logging.NullHandler())
 
+# pypdf reports problems in damaged files as log warnings. With no handler they would reach
+# Python's last-resort handler and print on stderr, where the user would see them. Its logger
+# does not pass records on to the root logger and only ever writes to the debug file.
+_pypdf_logger = logging.getLogger(config.PYPDF_LOGGER_NAME)
+_pypdf_logger.addHandler(logging.NullHandler())
+_pypdf_logger.propagate = False
+
 
 def _find_handler(logger):
     """The debug-file handler installed on the logger, or None."""
@@ -35,6 +42,7 @@ def setup(data_dir):
     handler.set_name(config.LOG_HANDLER_NAME)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logger.addHandler(handler)
+    _pypdf_logger.addHandler(handler)
     logger.setLevel(logging.DEBUG)
     logger.debug("debug log started at %s", path)
 
@@ -45,4 +53,5 @@ def shutdown():
     handler = _find_handler(logger)
     if handler is not None:
         logger.removeHandler(handler)
+        _pypdf_logger.removeHandler(handler)
         handler.close()

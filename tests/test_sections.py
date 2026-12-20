@@ -4,7 +4,7 @@ import pytest
 from lxml import etree
 
 from bookpractice import config, epub_reader, sections
-from bookpractice.epub_reader import Block, Book, TocEntry
+from bookpractice.book_model import Block, Book, TocEntry
 from bookpractice.sections import Chapter, ResolvedEntry, Section
 from tests.epub_factory import Toc, build_epub, chapter_body, standard_book, words, xhtml
 

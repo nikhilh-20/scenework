@@ -1,4 +1,4 @@
-"""Orchestrates the split: read the EPUB, build chapters, run checks, write the output.
+"""Orchestrates the split: read the EPUB or PDF, build chapters, run checks, write the output.
 
 This file only calls the other modules and decides what to write. It has no
 parsing logic of its own.
@@ -6,7 +6,7 @@ parsing logic of its own.
 import logging
 from pathlib import Path
 
-from bookpractice import config, contents_check, epub_reader, sections, storage
+from bookpractice import book_file, config, contents_check, sections, storage
 from bookpractice.errors import BookError
 
 logger = logging.getLogger(__name__)
@@ -88,14 +88,14 @@ def _write_outputs(out_dir, chapters, manifest):
 
 
 def split_book(book_path, data_dir):
-    """Split an EPUB into chapter files under <data_dir>/books/<slug>/.
+    """Split an EPUB or a PDF into chapter files under <data_dir>/books/<slug>/.
 
     Returns the summary that the command line prints. Raises BookError when the
     book cannot be split; nothing is written if any check fails.
     """
-    epub_reader.require_epub(book_path)
+    read_book = book_file.reader_for(book_path)
     logger.debug("splitting %s into %s", book_path, data_dir)
-    book = epub_reader.read_book(book_path)
+    book = read_book(book_path)
     resolved = sections.resolve_toc(book)
     chapters, skipped = sections.build_chapters(book, sections.build_sections(book, resolved))
     results = contents_check.run_checks(resolved, chapters)

@@ -1,7 +1,7 @@
 ---
 name: practice
-description: Turn a book (EPUB) into roleplay practice from the user's own life. Prepares the book once (chapters, concept cards, ranking), then runs one practice scene per fresh session with a judge's grade at the end. Use when the user types /practice, optionally with the path of a book.
-argument-hint: "[path/to/book.epub]"
+description: Turn a book (EPUB or PDF) into roleplay practice from the user's own life. Prepares the book once (chapters, concept cards, ranking), then runs one practice scene per fresh session with a judge's grade at the end. Use when the user types /practice, optionally with the path of a book.
+argument-hint: "[path/to/book.epub or book.pdf]"
 allowed-tools: Bash(.venv/bin/python -m bookpractice *)
 ---
 
@@ -38,7 +38,7 @@ Run `scene status`.
 
 - If the user gave a book path: run `split <path>`. The "book" value is the book's slug.
 - Otherwise run `book list`. One book: use it. Several: ask which. None: ask for the path of
-  an EPUB file.
+  an EPUB or PDF file (EPUB preferred: a PDF needs bookmarks).
 
 ## 2. Profile (asked once, ever)
 

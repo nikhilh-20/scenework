@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import List, Optional
 
 from bookpractice import config
-from bookpractice.epub_reader import Block, Book, TocEntry
+from bookpractice.book_model import Block, Book, TocEntry
 
 logger = logging.getLogger(__name__)
 

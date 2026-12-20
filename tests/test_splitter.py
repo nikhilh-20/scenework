@@ -168,12 +168,12 @@ def assert_nothing_written(data_dir):
     assert not (data_dir / "books").exists()
 
 
-def test_pdf_is_refused(tmp_path, data_dir):
-    pdf = tmp_path / "b.pdf"
-    pdf.write_bytes(b"%PDF")
+def test_unsupported_book_type_is_refused(tmp_path, data_dir):
+    book = tmp_path / "b.mobi"
+    book.write_bytes(b"x")
     with pytest.raises(BookError) as error:
-        split(pdf, data_dir)
-    assert str(error.value) == "PDF input is not supported yet. Use an EPUB."
+        split(book, data_dir)
+    assert str(error.value) == "Unsupported book file type '.mobi'. Use an EPUB or a PDF."
     assert_nothing_written(data_dir)
 
 

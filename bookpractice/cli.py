@@ -250,7 +250,7 @@ def _build_parser():
     """The command-line parser for every command in COMMANDS."""
     parser = argparse.ArgumentParser(prog="bookpractice")
     groups = parser.add_subparsers(dest="group", required=True)
-    _add_command(groups, "split", "split", "split an EPUB into chapter files", [("book_path", str)])
+    _add_command(groups, "split", "split", "split an EPUB or a PDF into chapter files", [("book_path", str)])
     for group, commands in GROUPED_COMMANDS.items():
         sub = groups.add_parser(group).add_subparsers(dest="action", required=True)
         for name, help_text, arguments in commands:
