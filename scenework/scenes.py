@@ -5,12 +5,12 @@ the answer key, but it prints only ids and paths: the main session plays the oth
 must not see the card. The scene is stored in the folder of the card's own book. The brief is
 checked by brief_check.py. A scene prepared with a focus picks its card among the cards that fit
 the focus, and the key holds the user's words so that the scenario writer can build the scene
-around them.
+around them. An unfocused scene may practise a second, related card together with the main card (pairing.py).
 """
 import logging
 
-from scenework import (book_status, checklog, config, difficulty, focus, history, practice_pool, scene_state,
-                       scheduler, storage, transcript)
+from scenework import (book_status, checklog, config, difficulty, focus, history, pairing, practice_pool,
+                       scene_state, scheduler, storage, transcript)
 from scenework.errors import BookError
 
 logger = logging.getLogger(__name__)
@@ -49,29 +49,48 @@ def _previous_scene_texts(data_dir, slug, card_id, states):
     return texts
 
 
+def _second_card(data_dir, slug, card_id, ranked_pool, grades, practised):
+    """The card that a pair scene practises together with the main card (a (slug, card_id) pair), or None.
+
+    The ranking group of the main card lists its related cards; pairing.py applies the rules.
+    """
+    related = practice_pool.related_primaries(data_dir, slug, card_id)
+    return pairing.choose_second_card((slug, card_id), related, ranked_pool, grades, practised)
+
+
+def _scene_level(data_dir, slug, card_ids):
+    """The difficulty of a scene: the lowest level among its cards, each worked out from the book's effective grades."""
+    grades = history.effective_grades(data_dir, slug)
+    return difficulty.easiest_level([difficulty.card_level(grades, card_id) for card_id in card_ids])
+
+
 def _create_scene(data_dir, ready, states_by_slug, pool, focus_texts):
-    """Pick a card (a (slug, card_id) pair from the pool) and a setting across the ready books, write the
-    key and the state file in the card's own book, and return the new state.
+    """Pick a main card (a (slug, card_id) pair from the pool), maybe a second related card, and a setting
+    across the ready books, write the key and the state file in the main card's own book, and return the new state.
 
     focus_texts maps a slug to the user's words for the situation to practise (a book without a focus
-    is missing); the card's book decides which text goes into the key, or None. The scheduler sees the
-    grades, the practised scenes and the last card of every ready book. The card's difficulty is
-    worked out from its own book's effective grades now and stored in the state file only. It is
-    not written to the key, which the judge reads.
+    is missing); the main card's book decides which text goes into the key, or None. The scheduler sees the
+    grades, the practised scenes and the last card of every ready book. A scene asked for by a focus
+    always has one card; any other scene may get a second card (see pairing.py). The scene's difficulty
+    is worked out from its book's effective grades now (the lowest level of its cards) and stored in the
+    state file only. It is not written to the key, which the judge reads. The state file names the main card.
     """
     grades = practice_pool.merged_grades(data_dir, ready)
+    practised = practice_pool.merged_practised(data_dir, ready)
     slug, card_id = scheduler.pick_card(pool, grades, practice_pool.last_card(states_by_slug))
-    setting = scheduler.pick_setting((slug, card_id), practice_pool.merged_practised(data_dir, ready))
-    level = difficulty.card_level(history.effective_grades(data_dir, slug), card_id)
+    setting = scheduler.pick_setting((slug, card_id), practised)
+    second = None if focus_texts else _second_card(data_dir, slug, card_id, pool, grades, practised)
+    card_ids = [card_id] if second is None else [card_id, second[1]]
+    level = _scene_level(data_dir, slug, card_ids)
     focus_text = focus_texts.get(slug)
-    states = states_by_slug[slug]
     scene_id = scene_state.new_scene_id()
-    scene_state.write_key(data_dir, slug, scene_id, _find_card(data_dir, slug, card_id), setting,
-                          _previous_scene_texts(data_dir, slug, card_id, states), focus_text)
+    scene_state.write_key(data_dir, slug, scene_id, [_find_card(data_dir, slug, each) for each in card_ids], setting,
+                          _previous_scene_texts(data_dir, slug, card_id, states_by_slug[slug]), focus_text)
     state = scene_state.create_state(data_dir, slug, scene_id, card_id, setting, level)
     checklog.log_check(data_dir, slug, config.CHECK_SCENE_PREPARED, scene_id=scene_id,
-                       card_id=card_id, setting=setting, difficulty=level, focused=focus_text is not None)
-    logger.debug("prepared scene %s for card %s of %s in %s at difficulty %s (focused: %s)", scene_id, card_id,
+                       card_id=card_id, card_ids=card_ids, setting=setting, difficulty=level,
+                       focused=focus_text is not None)
+    logger.debug("prepared scene %s for cards %s of %s in %s at difficulty %s (focused: %s)", scene_id, card_ids,
                  slug, setting, level, focus_text is not None)
     return state
 
@@ -95,14 +114,15 @@ def _abandon(data_dir, state):
 
 
 def _still_wanted(data_dir, state, pool, focus_texts):
-    """True if a waiting scene fits this call: its card is in the pool and its key has the focus text of its book."""
-    pair = (state["slug"], state["card_id"])
-    if pair not in pool:
-        logger.debug("scene %s: card %s of %s is not in the pool of this call", state["scene_id"],
-                     state["card_id"], state["slug"])
+    """True if a waiting scene fits this call: every card of its key is in the pool and its key has the focus
+    text of its book."""
+    key = scene_state.load_key(data_dir, state["slug"], state["scene_id"])
+    missing = [card["id"] for card in key["cards"] if (state["slug"], card["id"]) not in pool]
+    if missing:
+        logger.debug("scene %s: cards %s of %s are not in the pool of this call", state["scene_id"], missing,
+                     state["slug"])
         return False
-    key_focus = scene_state.load_key(data_dir, state["slug"], state["scene_id"])["focus"]
-    if key_focus != focus_texts.get(state["slug"]):
+    if key["focus"] != focus_texts.get(state["slug"]):
         logger.debug("scene %s was prepared for another focus", state["scene_id"])
         return False
     return True
@@ -212,7 +232,7 @@ def prepare_scene(data_dir, focused=False):
     among every card of the ranking of every ready book. The cards of all books are in one order
     (practice_pool.merged_pool).
     A scene that is still waiting for its brief, or whose brief is accepted but not played, is
-    reused instead of making a new one, if its card is in this call's pool and its key has the
+    reused instead of making a new one, if every card of its key is in this call's pool and its key has the
     focus of its book for this call (otherwise it is abandoned). A reused "ready" scene is left as
     it is (status "ready": no new brief is needed). A new or reused "pending" scene gets
     pending_brief.json, which lets the scenario writer write its brief.

@@ -34,53 +34,58 @@ def _weak_count(grades, practised_ids):
 
 
 def _last_scene(grades, techniques):
-    """The card of the newest graded scene, with its score and the level its next scene will have, or None."""
+    """The cards of the newest graded scene, each with its id, score and the level its next scene will have.
+
+    A scene that practised two cards gives two items, in the order they were graded. An empty list
+    when nothing is graded.
+    """
     if not grades:
-        return None
-    newest = grades[-1]
-    return {"technique": techniques[newest["card_id"]], "score": newest["score"],
-            "level_next": difficulty.card_level(grades, newest["card_id"])}
+        return []
+    newest = [grade for grade in grades if grade["scene_id"] == grades[-1]["scene_id"]]
+    return [{"card_id": grade["card_id"], "technique": techniques[grade["card_id"]], "score": grade["score"],
+             "level_next": difficulty.card_level(grades, grade["card_id"])} for grade in newest]
 
 
 def _book_figures(data_dir, slug):
-    """The figures of one book: pool size, practised count, level counts, weak count, its newest graded
-    scene ("last") and the time of that grade ("last_time", None without one). The ranking must be current
-    (the technique names come from the cards files, which a stale ranking may no longer match)."""
+    """The figures of one book: pool size, practised count, level counts, weak count, the cards of its newest
+    graded scene ("last_scene", a list) and the time of that grade ("last_time", None without one). The ranking
+    must be current (the technique names come from the cards files, which a stale ranking may no longer match)."""
     pool = practice_pool.practice_card_ids(data_dir, slug)
     grades = _grades_in_pool(data_dir, slug, pool)
     practised_ids = {grade["card_id"] for grade in grades}
     return {"cards": len(pool), "practised": len(practised_ids),
             "levels": _level_counts(grades, practised_ids), "weak": _weak_count(grades, practised_ids),
-            "last": _last_scene(grades, ranking.card_techniques(data_dir, slug)),
+            "last_scene": _last_scene(grades, ranking.card_techniques(data_dir, slug)),
             "last_time": grades[-1]["time"] if grades else None}
 
 
 def _newest_last(figures):
-    """The "last" of the book whose newest grade is the latest in time (None when no book has a grade).
+    """The "last_scene" of the book whose newest grade is the latest in time (an empty list when no book has a grade).
 
     Books with the same time keep the order of the list, and the later book wins."""
-    graded = [book for book in figures if book["last"] is not None]
+    graded = [book for book in figures if book["last_scene"]]
     if not graded:
-        return None
-    return sorted(graded, key=lambda book: book["last_time"])[-1]["last"]
+        return []
+    return sorted(graded, key=lambda book: book["last_time"])[-1]["last_scene"]
 
 
 def _combine(figures, not_ready):
-    """The report of all books together: counts are summed, "last" is the newest graded scene of any book."""
+    """The report of all books together: counts are summed, "last_scene" is the newest graded scene of any book."""
     levels = {level: sum(book["levels"][level] for book in figures) for level in config.DIFFICULTY_LEVELS}
     return {"cards": sum(book["cards"] for book in figures),
             "practised": sum(book["practised"] for book in figures), "levels": levels,
-            "weak": sum(book["weak"] for book in figures), "last": _newest_last(figures),
+            "weak": sum(book["weak"] for book in figures), "last_scene": _newest_last(figures),
             "not_ready": not_ready}
 
 
 def practice_progress(data_dir):
     """The progress report of every ready book together: card counts, the levels, the weak cards, the
-    newest graded scene and the books that are not ready.
+    cards of the newest graded scene and the books that are not ready.
 
     "cards" is the size of the practice pools. "practised" counts the pool cards that have an
-    effective grade. "levels" and "weak" count over the practised cards only. "last" is null
-    when nothing is graded. Refused while a scene is in play, and when no book is ready.
+    effective grade. "levels" and "weak" count over the practised cards only. "last_scene" lists the
+    cards of the newest graded scene (one item, or two for a pair scene) and is empty when nothing is
+    graded. Refused while a scene is in play, and when no book is ready.
     """
     grading.require_no_scene(data_dir)
     readiness = book_status.ready_books(data_dir)

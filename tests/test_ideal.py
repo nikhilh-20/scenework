@@ -7,7 +7,7 @@ from scenework import config, history, ideal, scene_state, scenes, storage
 from scenework.errors import BookError
 from tests.book_factory import make_ranked_book, write_raw
 from tests.scene_factory import (IDEAL_USER_TEXTS, OPENING_LINE, REAL_USER_LINES, SLUG, graded_scene, ideal_reply,
-                                 start_playing_scene, write_ideal_grade, write_ideal_reply)
+                                 judge_reply, start_playing_scene, write_ideal_grade, write_ideal_reply)
 
 
 @pytest.fixture
@@ -211,10 +211,10 @@ def test_the_real_transcript_is_the_one_replaces_is_checked_against(data_dir):
 
 def test_a_reply_for_another_scene_or_card_is_rejected(data_dir, scene):
     reply = ideal_reply(data_dir, scene)
-    reply.update(scene_id="s20200101-000000-ffff", card_id="c99-99")
+    reply.update(scene_id="s20200101-000000-ffff", card_ids=["c99-99"])
     write_raw(storage.raw_ideal_path(data_dir, SLUG, scene, 1), reply)
     problems = ideal.check_ideal(data_dir, scene, 1)["problems"]
-    assert problems[0].startswith("scene_id must be ") and problems[1].startswith("card_id must be ")
+    assert problems[0].startswith("scene_id must be ") and problems[1].startswith("card_ids must be ")
 
 
 def test_retry_twice_then_failed(data_dir, scene):
@@ -241,7 +241,7 @@ def test_a_good_judge_reply_accepts_and_shows_the_conversation(data_dir, scene):
     result = judged(data_dir, scene)
     key = json.loads(storage.scene_key_path(data_dir, SLUG, scene).read_text())
     assert result == {
-        "status": "ok", "technique": key["card"]["technique"],
+        "status": "ok", "techniques": [key["cards"][0]["technique"]],
         "counterpart_role": "Dana, a sales lead who wants the support team to move faster.",
         "lines": [
             {"speaker": "partner", "text": OPENING_LINE},
@@ -257,8 +257,9 @@ def test_the_accepted_ideal_is_saved(data_dir, scene):
     checked(data_dir, scene)
     judged(data_dir, scene)
     saved = json.loads(storage.scene_ideal_path(data_dir, SLUG, scene).read_text())
-    assert set(saved) == {"scene_id", "card_id", "attempt", "lines", "takeaway", "judge_summary", "accepted_at"}
-    assert saved["scene_id"] == scene and saved["attempt"] == 1 and saved["judge_summary"] == "Used it well."
+    assert set(saved) == {"scene_id", "card_ids", "attempt", "lines", "takeaway", "judge_summaries", "accepted_at"}
+    assert saved["scene_id"] == scene and saved["attempt"] == 1 and saved["judge_summaries"] == ["Used it well."]
+    assert saved["card_ids"] == ["c01-01"]
     assert saved["lines"] == ideal_reply(data_dir, scene)["lines"] and saved["takeaway"] == "Ask what is behind the date."
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00", saved["accepted_at"])
 
@@ -420,7 +421,7 @@ def test_accept_of_an_attempt_whose_check_failed_is_refused(data_dir, scene):
 def test_a_score_below_the_top_is_a_retry_that_says_what_the_judge_found(data_dir, scene):
     checked(data_dir, scene)
     result = judged(data_dir, scene, score=2, summary="Only used it once.")
-    assert result == {"status": "retry", "problems": ["the judge scored it 2 of 3: Only used it once."]}
+    assert result == {"status": "retry", "problems": ["the judge scored card c01-01 2 of 3: Only used it once."]}
     assert not storage.scene_ideal_path(data_dir, SLUG, scene).exists()
 
 
@@ -447,7 +448,7 @@ def test_a_judge_reply_that_does_not_pass_the_grade_rules_is_a_retry(data_dir, s
     checked(data_dir, scene)
     result = judged(data_dir, scene, score=7)
     assert result["status"] == "retry"
-    assert result["problems"][0].startswith("the judge's grade could not be used: score must be")
+    assert result["problems"][0].startswith("the judge's grade could not be used: grade 1 score must be")
 
 
 def test_a_judge_quote_that_is_not_in_the_ideal_user_lines_is_rejected_and_logged(data_dir, scene):
@@ -479,8 +480,7 @@ def test_a_judge_reply_that_is_not_clean_json_is_rejected(data_dir, scene):
 def test_a_judge_reply_for_another_card_is_rejected(data_dir, scene):
     checked(data_dir, scene)
     result = judged(data_dir, scene, card_id="c99-99")
-    assert result["problems"] == ["the judge's grade could not be used: card_id must be "
-                                  + json.loads(storage.scene_key_path(data_dir, SLUG, scene).read_text())["card"]["id"]]
+    assert result["problems"] == ["the judge's grade could not be used: grade 1 card_id must be c01-01"]
 
 
 def test_retry_twice_then_failed_on_the_last_attempt(data_dir, scene):
@@ -506,3 +506,91 @@ def test_each_reply_file_name_is_allowed_for_exactly_one_agent(data_dir, scene):
     assert [a for a, p in config.CAPTURE_AGENT_PATTERNS.items() if re.fullmatch(p, real_grade)] == ["judge"]
     transcript_name = storage.raw_ideal_transcript_path(data_dir, SLUG, scene, 2).name
     assert [a for a, p in config.CAPTURE_AGENT_PATTERNS.items() if re.fullmatch(p, transcript_name)] == []
+
+
+# --- a scene with two cards -----------------------------------------------------------------------------------
+
+SECOND = "c01-02"
+
+
+def top_grades(data_dir, scene_id):
+    """The judge's grades for the ideal conversation of a scene: the top score for each card."""
+    return judge_reply(data_dir, scene_id, score=3, user_line=IDEAL_USER_TEXTS[0])["grades"]
+
+
+@pytest.fixture
+def pair_scene(data_dir):
+    """A finished pair scene (cards c01-01 and c01-02) with an accepted grade."""
+    make_ranked_book(data_dir, SLUG)
+    return graded_scene(data_dir, second_card=SECOND)
+
+
+def test_the_writer_reply_for_a_pair_scene_names_both_cards_in_order(data_dir, pair_scene):
+    assert ideal_reply(data_dir, pair_scene)["card_ids"] == ["c01-01", SECOND]
+    write_ideal_reply(data_dir, pair_scene)
+    assert ideal.check_ideal(data_dir, pair_scene, 1)["status"] == "ok"
+
+
+@pytest.mark.parametrize("card_ids", [["c01-01"], [SECOND, "c01-01"], ["c01-01", "c02-01"], ["c01-01", SECOND, "c02-01"]])
+def test_a_reply_for_a_pair_scene_with_other_card_ids_is_rejected(data_dir, pair_scene, card_ids):
+    write_ideal_reply(data_dir, pair_scene, card_ids=card_ids)
+    result = ideal.check_ideal(data_dir, pair_scene, 1)
+    assert result["status"] == "retry" and result["problems"] == [f"card_ids must be {['c01-01', SECOND]}"]
+
+
+def test_a_pair_scene_is_accepted_when_both_cards_score_three(data_dir, pair_scene):
+    checked(data_dir, pair_scene)
+    result = judged(data_dir, pair_scene)
+    assert result["status"] == "ok"
+    key = json.loads(storage.scene_key_path(data_dir, SLUG, pair_scene).read_text())
+    assert result["techniques"] == [card["technique"] for card in key["cards"]] and len(result["techniques"]) == 2
+    saved = json.loads(storage.scene_ideal_path(data_dir, SLUG, pair_scene).read_text())
+    assert saved["card_ids"] == ["c01-01", SECOND] and saved["judge_summaries"] == ["Used it well."] * 2
+
+
+@pytest.mark.parametrize("scores,rejected", [((3, 2), SECOND), ((2, 3), "c01-01"), ((0, 3), "c01-01"), ((3, 0), SECOND)])
+def test_a_pair_scene_is_not_accepted_when_one_card_scores_below_three(data_dir, pair_scene, scores, rejected):
+    checked(data_dir, pair_scene)
+    grades = [dict(item, score=score) for item, score in zip(top_grades(data_dir, pair_scene), scores)]
+    result = judged(data_dir, pair_scene, grades=grades)
+    assert result["status"] == "retry"
+    assert len(result["problems"]) == 1 and f"card {rejected} " in result["problems"][0]
+    assert not storage.scene_ideal_path(data_dir, SLUG, pair_scene).exists()
+
+
+def test_both_cards_below_three_give_one_problem_for_each(data_dir, pair_scene):
+    checked(data_dir, pair_scene)
+    result = judged(data_dir, pair_scene, score=1)
+    assert len(result["problems"]) == 2
+
+
+def test_a_judge_reply_with_one_grade_for_a_pair_scene_is_rejected(data_dir, pair_scene):
+    checked(data_dir, pair_scene)
+    result = judged(data_dir, pair_scene, grades=top_grades(data_dir, pair_scene)[:1])
+    assert result["status"] == "retry"
+    assert result["problems"][0].startswith("the judge's grade could not be used: grades must be a list with exactly one")
+
+
+def test_the_judge_grades_of_a_pair_scene_must_follow_the_keys_order(data_dir, pair_scene):
+    checked(data_dir, pair_scene)
+    result = judged(data_dir, pair_scene, grades=top_grades(data_dir, pair_scene)[::-1])
+    assert result["status"] == "retry" and len(result["problems"]) == 2
+
+
+def test_the_quotes_of_both_grades_are_logged_for_the_ideal(data_dir, pair_scene):
+    checked(data_dir, pair_scene)
+    judged(data_dir, pair_scene)
+    ideal_quotes = [r for r in checks(data_dir, "grade_quote") if r.get("ideal")]
+    assert len(ideal_quotes) == 2 and all(r["passed"] for r in ideal_quotes)
+
+
+def test_the_partner_problems_of_a_pair_scene_are_added_to_the_card_problems(data_dir, pair_scene):
+    checked(data_dir, pair_scene)
+    result = judged(data_dir, pair_scene, score=2, partner_fair=False, partner_in_character=False)
+    assert len(result["problems"]) == 4
+
+
+def test_a_pair_scene_keeps_both_real_grades(data_dir, pair_scene):
+    checked(data_dir, pair_scene)
+    judged(data_dir, pair_scene)
+    assert [(g["card_id"], g["score"]) for g in history.effective_grades(data_dir, SLUG)] == [("c01-01", 2), (SECOND, 2)]

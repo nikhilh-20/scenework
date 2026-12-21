@@ -19,8 +19,8 @@ def ungraded(data_dir, scene_id, card_id="c01-01", setting="work"):
                                                        "setting": setting})
 
 
-def overrule(data_dir, scene_id, score):
-    history.append_record(data_dir, SLUG, "overrule", {"scene_id": scene_id, "score": score})
+def overrule(data_dir, scene_id, score, card_id="c01-01"):
+    history.append_record(data_dir, SLUG, "overrule", {"scene_id": scene_id, "card_id": card_id, "score": score})
 
 
 def undo(data_dir, scene_id):
@@ -119,6 +119,14 @@ def test_append_refuses_an_overrule_or_undo_of_an_unknown_scene_and_writes_nothi
     with pytest.raises(BookError, match="no grade record before it"):
         undo(data_dir, S1)
     assert not storage.history_path(data_dir, SLUG).exists()
+
+
+def test_append_refuses_a_second_grade_for_the_same_card_of_a_scene(data_dir):
+    grade(data_dir, S1, "c01-01")
+    grade(data_dir, S1, "c01-02")
+    with pytest.raises(BookError, match="two grade records for scene .* and card c01-02"):
+        grade(data_dir, S1, "c01-02")
+    assert len(lines_in_file(data_dir)) == 2
 
 
 def test_append_refuses_an_overrule_after_an_undo(data_dir):
@@ -224,3 +232,123 @@ def test_append_rejects_a_bad_setting_scene_id_or_card_id(data_dir):
         grade(data_dir, "../x")
     with pytest.raises(BookError, match="card id"):
         grade(data_dir, S1, card_id="")
+
+
+# --- scenes with two cards ----------------------------------------------------------------------------
+
+def grade_pair(data_dir, scene_id, scores=(2, 3), cards=("c01-01", "c01-02"), setting="work"):
+    history.append_records(data_dir, SLUG, "grade", [
+        {"scene_id": scene_id, "card_id": card, "setting": setting, "score": score}
+        for card, score in zip(cards, scores)])
+
+
+def test_a_pair_scene_has_one_entry_per_card_in_effective_grades_and_practised_scenes(data_dir):
+    grade_pair(data_dir, S1, (1, 3))
+    grade(data_dir, S2, "c02-01", score=2)
+    assert [(g["scene_id"], g["card_id"], g["score"]) for g in history.effective_grades(data_dir, SLUG)] == [
+        (S1, "c01-01", 1), (S1, "c01-02", 3), (S2, "c02-01", 2)]
+    assert [(s["scene_id"], s["card_id"]) for s in history.practised_scenes(data_dir, SLUG)] == [
+        (S1, "c01-01"), (S1, "c01-02"), (S2, "c02-01")]
+
+
+def test_append_records_writes_nothing_when_one_record_is_refused(data_dir):
+    grade(data_dir, S1, "c01-02")
+    with pytest.raises(BookError, match="two grade records"):
+        grade_pair(data_dir, S1)           # the second record repeats c01-02 of S1
+    assert len(lines_in_file(data_dir)) == 1
+
+
+def test_append_records_refuses_a_bad_record_before_writing_any(data_dir):
+    with pytest.raises(BookError, match="score must be a whole number"):
+        grade_pair(data_dir, S1, (2, 9))
+    assert not storage.history_path(data_dir, SLUG).exists()
+
+
+def test_an_overrule_with_a_card_id_changes_only_that_card(data_dir):
+    grade_pair(data_dir, S1, (1, 3))
+    overrule(data_dir, S1, 0, "c01-02")
+    assert [(g["card_id"], g["score"]) for g in history.effective_grades(data_dir, SLUG)] == [
+        ("c01-01", 1), ("c01-02", 0)]
+
+
+def test_the_latest_overrule_of_a_card_wins_and_the_other_card_is_kept(data_dir):
+    grade_pair(data_dir, S1, (1, 3))
+    overrule(data_dir, S1, 2, "c01-01")
+    overrule(data_dir, S1, 3, "c01-01")
+    assert [(g["card_id"], g["score"]) for g in history.effective_grades(data_dir, SLUG)] == [
+        ("c01-01", 3), ("c01-02", 3)]
+
+
+def test_append_refuses_an_overrule_of_a_card_the_scene_did_not_grade(data_dir):
+    grade_pair(data_dir, S1)
+    with pytest.raises(BookError, match="no grade record for that card"):
+        overrule(data_dir, S1, 2, "c02-01")
+    assert len(lines_in_file(data_dir)) == 2
+
+
+def test_append_refuses_a_new_overrule_without_a_card_id(data_dir):
+    grade(data_dir, S1)
+    with pytest.raises(BookError, match="needs exactly these fields: card_id, scene_id, score"):
+        history.append_record(data_dir, SLUG, "overrule", {"scene_id": S1, "score": 2})
+    assert len(lines_in_file(data_dir)) == 1
+
+
+def test_an_old_overrule_without_a_card_id_applies_to_the_only_card_of_the_scene(data_dir):
+    raw(data_dir, "grade", scene_id=S1, card_id="c01-02", setting="work", score=1)
+    raw(data_dir, "overrule", scene_id=S1, score=3)
+    [only] = history.effective_grades(data_dir, SLUG)
+    assert (only["card_id"], only["score"]) == ("c01-02", 3)
+
+
+def test_an_old_overrule_of_an_ungraded_scene_gives_its_card_a_score(data_dir):
+    raw(data_dir, "ungraded", scene_id=S1, card_id="c01-02", setting="work")
+    raw(data_dir, "overrule", scene_id=S1, score=2)
+    [only] = history.effective_grades(data_dir, SLUG)
+    assert (only["card_id"], only["score"]) == ("c01-02", 2)
+
+
+def test_an_old_overrule_without_a_card_id_in_a_scene_with_two_cards_is_an_error(data_dir):
+    raw(data_dir, "grade", scene_id=S1, card_id="c01-01", setting="work", score=1)
+    raw(data_dir, "grade", scene_id=S1, card_id="c01-02", setting="work", score=1)
+    raw(data_dir, "overrule", scene_id=S1, score=3)
+    with pytest.raises(BookError, match="without a card id, but the scene has more than one card"):
+        history.effective_grades(data_dir, SLUG)
+
+
+def test_an_old_overrule_record_is_accepted_when_reading_but_with_a_wrong_extra_field_it_is_not(data_dir):
+    raw(data_dir, "grade", scene_id=S1, card_id="c01-01", setting="work", score=1)
+    raw(data_dir, "overrule", scene_id=S1, score=3, extra=1)
+    with pytest.raises(BookError, match="bad record at line 2"):
+        history.read_records(data_dir, SLUG)
+
+
+def test_an_undo_removes_every_card_of_the_scene(data_dir):
+    grade_pair(data_dir, S1)
+    grade(data_dir, S2, "c02-01")
+    undo(data_dir, S1)
+    assert [(g["scene_id"], g["card_id"]) for g in history.effective_grades(data_dir, SLUG)] == [(S2, "c02-01")]
+    assert [s["scene_id"] for s in history.practised_scenes(data_dir, SLUG)] == [S2]
+
+
+def test_nothing_can_be_overruled_or_undone_after_a_pair_scene_is_undone(data_dir):
+    grade_pair(data_dir, S1)
+    undo(data_dir, S1)
+    with pytest.raises(BookError, match="no grade record before it"):
+        overrule(data_dir, S1, 2, "c01-02")
+    with pytest.raises(BookError, match="no grade record before it"):
+        undo(data_dir, S1)
+
+
+def test_one_card_of_a_pair_scene_can_be_ungraded_while_the_other_is_graded(data_dir):
+    history.append_record(data_dir, SLUG, "ungraded", {"scene_id": S1, "card_id": "c01-01", "setting": "work"})
+    grade(data_dir, S1, "c01-02", score=2)
+    assert [(g["card_id"], g["score"]) for g in history.effective_grades(data_dir, SLUG)] == [("c01-02", 2)]
+    assert [s["card_id"] for s in history.practised_scenes(data_dir, SLUG)] == ["c01-01", "c01-02"]
+
+
+def test_append_records_writes_a_pair_in_one_call_to_the_log(data_dir, monkeypatch):
+    calls = []
+    real = storage.append_jsonl_many
+    monkeypatch.setattr(storage, "append_jsonl_many", lambda path, records: (calls.append(len(records)), real(path, records)))
+    grade_pair(data_dir, S1)
+    assert calls == [2]

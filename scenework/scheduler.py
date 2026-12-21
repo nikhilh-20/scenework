@@ -3,6 +3,9 @@
 A card id is any hashable value that the caller uses the same way in the pool, the grades and the
 practised scenes. Practice across several books names a card by the pair (slug, card_id), because
 card ids repeat from book to book; this module only compares ids and never looks inside them.
+
+A grade is one card of one scene: it has "scene_id", "card_id" and "score". A scene that practises two
+cards has two grades with the same scene id. "Graded scenes" are counted by scene id, not by grade.
 """
 import logging
 
@@ -22,14 +25,26 @@ def _mean_of_recent(scores):
     return sum(recent) / len(recent)
 
 
+def recent_mean(grades, card_id):
+    """The mean of the last RECENT_GRADES scores of a card that has at least one grade."""
+    return _mean_of_recent(_card_scores(grades, card_id))
+
+
+def graded_scene_ids(grades):
+    """The ids of the graded scenes, oldest first, each once (a scene with two graded cards counts once)."""
+    return list(dict.fromkeys(grade["scene_id"] for grade in grades))
+
+
 def _last_practice_position(grades, card_id):
-    """Where the card's latest grade sits in the grades list (a smaller number is older)."""
-    return max(position for position, grade in enumerate(grades) if grade["card_id"] == card_id)
+    """Where the card's latest graded scene sits among the graded scenes (a smaller number is older)."""
+    scene_ids = graded_scene_ids(grades)
+    return max(scene_ids.index(grade["scene_id"]) for grade in grades if grade["card_id"] == card_id)
 
 
 def _scenes_since_latest_grade(grades, card_id):
-    """How many graded scenes (of any card) came after the card's latest grade."""
-    return len(grades) - 1 - _last_practice_position(grades, card_id)
+    """How many graded scenes came after the scene of the card's latest grade (the card's own scene,
+    and its other card if it was a pair scene, do not count)."""
+    return len(graded_scene_ids(grades)) - 1 - _last_practice_position(grades, card_id)
 
 
 def _is_weak_and_due(grades, card_id):

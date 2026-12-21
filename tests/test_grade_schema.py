@@ -7,17 +7,35 @@ USER = ["I hear that the date slipped. It sounds like Dana is under pressure fro
         "What would a safe next step look like for you?"]
 
 
-def good(**overrides):
-    grade = {"scene_id": SCENE, "card_id": CARD, "score": 2, "summary": "Used it once.",
+def item(card_id=CARD, **overrides):
+    """One grade of the reply (for one card)."""
+    grade = {"card_id": card_id, "score": 2, "summary": "Used it once.",
              "evidence": [{"user_line": "It sounds like Dana is under pressure", "comment": "A label."}],
-             "alternative_technique": None, "partner_in_character": True, "partner_fair": True,
-             "partner_notes": "Fair."}
+             "alternative_technique": None}
     grade.update(overrides)
     return grade
 
 
-def problems(grade, user=USER):
-    return grade_schema.grade_problems(grade, SCENE, CARD, user)
+def reply(*items, **overrides):
+    """A reply of the judge with the given grades (one grade for CARD when none is given)."""
+    grade = {"scene_id": SCENE, "grades": list(items) or [item()], "partner_in_character": True,
+             "partner_fair": True, "partner_notes": "Fair."}
+    grade.update(overrides)
+    return grade
+
+
+def good(**overrides):
+    """A reply for a scene with one card. Overrides that belong to a grade (score, evidence ...) go into
+    that grade; the others (scene_id, partner fields ...) go into the reply."""
+    item_fields = {key: overrides.pop(key) for key in list(overrides) if key in ITEM_FIELDS}
+    return reply(item(**item_fields), **overrides)
+
+
+ITEM_FIELDS = ("card_id", "score", "summary", "evidence", "alternative_technique")
+
+
+def problems(grade, user=USER, cards=(CARD,)):
+    return grade_schema.grade_problems(grade, SCENE, list(cards), user)
 
 
 def test_a_good_grade_has_no_problems():
@@ -32,19 +50,30 @@ def test_a_quote_is_matched_after_normalizing_quotes_and_spaces():
 
 def test_missing_and_extra_keys_are_reported_together():
     grade = good(extra=1)
-    del grade["summary"]
+    del grade["grades"][0]["summary"]
     result = problems(grade)
-    assert any("missing key(s) summary" in p for p in result) and any("unexpected key(s) extra" in p for p in result)
+    assert any("grade 1: missing key(s) summary" in p for p in result)
+    assert any("unexpected key(s) extra" in p for p in result)
 
 
-@pytest.mark.parametrize("field,value", [("scene_id", "s20260101-000002-bbbb"), ("card_id", "c01-02")])
-def test_the_ids_must_match(field, value):
-    assert problems(good(**{field: value})) == [f"{field} must be {SCENE if field == 'scene_id' else CARD}"]
+def test_the_old_one_card_format_is_rejected():
+    old = {"scene_id": SCENE, "card_id": CARD, "score": 2, "summary": "x", "evidence": [],
+           "alternative_technique": None, "partner_in_character": True, "partner_fair": True, "partner_notes": "x"}
+    result = problems(old)
+    assert any("missing key(s) grades" in p for p in result) and any("unexpected key(s)" in p for p in result)
+
+
+def test_the_scene_id_must_match():
+    assert problems(good(scene_id="s20260101-000002-bbbb")) == [f"scene_id must be {SCENE}"]
+
+
+def test_the_card_id_must_match():
+    assert problems(good(card_id="c01-02")) == [f"grade 1 card_id must be {CARD}"]
 
 
 @pytest.mark.parametrize("score", [-1, 4, 2.0, "2", True, None, [2]])
 def test_a_bad_score_is_reported(score):
-    assert any("score must be a whole number from 0 to 3" in p for p in problems(good(score=score)))
+    assert any("grade 1 score must be a whole number from 0 to 3" in p for p in problems(good(score=score)))
 
 
 @pytest.mark.parametrize("field", ["summary", "partner_notes"])
@@ -54,8 +83,8 @@ def test_summary_and_notes_must_be_non_empty_text(field, value):
 
 
 def test_evidence_must_be_a_list():
-    assert problems(good(evidence="x")) == ["evidence must be a list"]
-    assert problems(good(evidence={"user_line": "x"})) == ["evidence must be a list"]
+    assert problems(good(evidence="x")) == ["grade 1 evidence must be a list"]
+    assert problems(good(evidence={"user_line": "x"})) == ["grade 1 evidence must be a list"]
 
 
 @pytest.mark.parametrize("score", [1, 2, 3])
@@ -69,7 +98,7 @@ def test_a_score_of_zero_may_have_no_evidence_or_some():
 
 
 def test_an_evidence_item_must_be_an_object_with_two_texts():
-    assert problems(good(evidence=["text"])) == ["evidence 1 must be an object"]
+    assert problems(good(evidence=["text"])) == ["grade 1 evidence 1 must be an object"]
     assert any("missing key(s) comment" in p for p in problems(good(evidence=[{"user_line": "It sounds like Dana"}])))
     assert any("comment is empty" in p for p in problems(good(evidence=[{"user_line": "It sounds like Dana",
                                                                           "comment": " "}])))
@@ -80,7 +109,7 @@ def test_an_evidence_item_must_be_an_object_with_two_texts():
 
 def test_a_quote_that_is_not_in_the_users_lines_is_reported_and_names_the_quote():
     result = problems(good(evidence=[{"user_line": "You are wrong about everything", "comment": "c"}]))
-    assert result == ["evidence 1 user_line is not found in any line the user said: You are wrong about everything"]
+    assert result == ["grade 1 evidence 1 user_line is not found in any line the user said: You are wrong about everything"]
 
 
 def test_a_quote_that_is_only_in_a_partner_line_is_rejected():
@@ -104,7 +133,7 @@ def test_every_bad_evidence_item_is_reported_with_its_number():
              {"user_line": "nothing like this", "comment": "c"},
              {"user_line": "nor this", "comment": "c"}]
     result = problems(good(evidence=items))
-    assert [p.split(" user_line")[0] for p in result] == ["evidence 2", "evidence 3"]
+    assert [p.split(" user_line")[0] for p in result] == ["grade 1 evidence 2", "grade 1 evidence 3"]
 
 
 def test_a_long_bad_quote_is_cut_in_the_message():
@@ -132,17 +161,20 @@ def test_a_transcript_without_user_lines_rejects_any_quote():
     assert problems(good(), []) != []
 
 
-@pytest.mark.parametrize("field", ["scene_id", "card_id"])
 @pytest.mark.parametrize("value", [5, None, True, ["c01-01"], {"a": 1}])
-def test_an_id_that_is_not_text_is_a_wrong_id(field, value):
-    expected = SCENE if field == "scene_id" else CARD
-    assert problems(good(**{field: value})) == [f"{field} must be {expected}"]
+def test_a_scene_id_that_is_not_text_is_a_wrong_id(value):
+    assert problems(good(scene_id=value)) == [f"scene_id must be {SCENE}"]
+
+
+@pytest.mark.parametrize("value", [5, None, True, ["c01-01"], {"a": 1}])
+def test_a_card_id_that_is_not_text_is_a_wrong_id(value):
+    assert problems(good(card_id=value)) == [f"grade 1 card_id must be {CARD}"]
 
 
 @pytest.mark.parametrize("quote", ["Dana", "under pressure", " It sounds "])
 def test_a_quote_of_fewer_than_three_words_is_rejected(quote):
     assert problems(good(evidence=[{"user_line": quote, "comment": "c"}])) == [
-        "evidence 1 user_line has fewer than 3 words and is not a whole line the user said"]
+        "grade 1 evidence 1 user_line has fewer than 3 words and is not a whole line the user said"]
 
 
 def test_exactly_three_words_is_enough():
@@ -175,3 +207,85 @@ def test_a_short_quote_that_is_only_part_of_a_user_line_is_rejected(quote, user)
 
 def test_a_short_quote_with_an_ellipsis_is_still_rejected_even_as_a_whole_line():
     assert any("ellipsis" in p for p in problems(good(evidence=[{"user_line": "Well...", "comment": "c"}]), ["Well..."]))
+
+
+# --- a scene with two cards ----------------------------------------------------------------------------------
+
+CARD_2 = "c01-02"
+TWO = (CARD, CARD_2)
+
+
+def pair(first=None, second=None, **overrides):
+    return reply(first or item(CARD), second or item(CARD_2, score=3, summary="Used it well."), **overrides)
+
+
+def test_a_good_reply_with_two_grades_has_no_problems():
+    assert problems(pair(), cards=TWO) == []
+
+
+def test_the_two_grades_are_checked_on_their_own():
+    first = item(CARD, score=7)
+    second = item(CARD_2, score=1, evidence=[])
+    result = problems(pair(first, second), cards=TWO)
+    assert any(p.startswith("grade 1 score must be") for p in result)
+    assert any(p.startswith("grade 2 evidence needs at least one item") for p in result)
+    assert not any(p.startswith("grade 1 evidence") for p in result)
+
+
+def test_a_quote_not_said_by_the_user_is_reported_in_the_grade_it_is_in():
+    second = item(CARD_2, evidence=[{"user_line": "You never said this at all", "comment": "c"}])
+    result = problems(pair(second=second), cards=TWO)
+    assert result == ["grade 2 evidence 1 user_line is not found in any line the user said: "
+                      "You never said this at all"]
+
+
+def test_the_grades_must_follow_the_order_of_the_keys_cards():
+    result = problems(pair(item(CARD_2), item(CARD)), cards=TWO)
+    assert result == [f"grade 1 card_id must be {CARD}", f"grade 2 card_id must be {CARD_2}"]
+
+
+def test_a_wrong_card_id_in_one_grade_is_reported():
+    assert problems(pair(second=item("c02-01")), cards=TWO) == [f"grade 2 card_id must be {CARD_2}"]
+
+
+def test_the_same_card_twice_is_reported_for_the_second_grade():
+    assert problems(pair(second=item(CARD)), cards=TWO) == [f"grade 2 card_id must be {CARD_2}"]
+
+
+@pytest.mark.parametrize("grades", [[], [item(CARD)], [item(CARD), item(CARD_2), item("c02-01")]])
+def test_the_number_of_grades_must_equal_the_number_of_cards(grades):
+    result = problems(reply(item()) | {"grades": grades}, cards=TWO)
+    assert result and result[0].startswith("grades must be a list with exactly one grade per card")
+    assert CARD in result[0] and CARD_2 in result[0]
+
+
+def test_two_grades_for_a_scene_with_one_card_are_reported():
+    result = problems(pair(), cards=(CARD,))
+    assert result and result[0].startswith("grades must be a list with exactly one grade per card")
+
+
+@pytest.mark.parametrize("grades", ["x", None, {"card_id": CARD}, 5])
+def test_grades_that_are_not_a_list_are_reported(grades):
+    result = problems(reply(item()) | {"grades": grades})
+    assert result and result[0].startswith("grades must be a list")
+
+
+def test_a_grade_that_is_not_an_object_is_reported():
+    assert problems(reply("x")) == ["grade 1 must be an object"]
+
+
+def test_the_partner_fields_are_checked_once_for_the_whole_reply():
+    result = problems(pair(partner_fair="yes", partner_notes=""), cards=TWO)
+    assert "partner_fair must be true or false" in result and any(p.startswith("partner_notes") for p in result)
+
+
+def test_a_partner_field_inside_a_grade_is_an_unexpected_key():
+    bad = item(CARD, partner_fair=True)
+    assert any("unexpected key(s) partner_fair" in p for p in problems(reply(bad)))
+
+
+def test_the_second_grade_may_name_an_alternative_technique_and_the_first_not():
+    second = item(CARD_2, alternative_technique="Asking what is behind the date")
+    assert problems(pair(second=second), cards=TWO) == []
+    assert any("alternative_technique" in p for p in problems(pair(second=item(CARD_2, alternative_technique="")),
+                                                              cards=TWO))

@@ -92,9 +92,9 @@ def test_list_states_is_oldest_first(data_dir):
 
 
 def test_key_round_trip_and_strict_keys(data_dir):
-    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", ["earlier"])
+    scene_state.write_key(data_dir, SLUG, SCENE, [{"technique": "T"}], "work", ["earlier"])
     key = scene_state.load_key(data_dir, SLUG, SCENE)
-    assert key == {"schema_version": 1, "scene_id": SCENE, "card": {"technique": "T"},
+    assert key == {"schema_version": 1, "scene_id": SCENE, "cards": [{"technique": "T"}],
                    "setting": "work", "previous_scenes": ["earlier"], "focus": None}
     key["extra"] = 1
     storage.write_json_atomic(storage.scene_key_path(data_dir, SLUG, SCENE), key)
@@ -103,12 +103,12 @@ def test_key_round_trip_and_strict_keys(data_dir):
 
 
 def test_key_keeps_the_focus_text(data_dir):
-    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", [], "someone pushes back hard")
+    scene_state.write_key(data_dir, SLUG, SCENE, [{"technique": "T"}], "work", [], "someone pushes back hard")
     assert scene_state.load_key(data_dir, SLUG, SCENE)["focus"] == "someone pushes back hard"
 
 
 def test_a_key_written_before_the_focus_field_is_read_with_focus_null(data_dir):
-    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", ["earlier"])
+    scene_state.write_key(data_dir, SLUG, SCENE, [{"technique": "T"}], "work", ["earlier"])
     path = storage.scene_key_path(data_dir, SLUG, SCENE)
     old = json.loads(path.read_text())
     del old["focus"]
@@ -118,16 +118,65 @@ def test_a_key_written_before_the_focus_field_is_read_with_focus_null(data_dir):
 
 @pytest.mark.parametrize("focus", ["", "   ", 5, ["x"], True])
 def test_a_key_with_a_focus_that_is_not_text_or_null_is_damaged(data_dir, focus):
-    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", [], focus)
+    scene_state.write_key(data_dir, SLUG, SCENE, [{"technique": "T"}], "work", [], focus)
     with pytest.raises(BookError, match="damaged"):
         scene_state.load_key(data_dir, SLUG, SCENE)
 
 
 def test_a_key_with_a_missing_field_other_than_focus_is_damaged(data_dir):
-    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", [])
+    scene_state.write_key(data_dir, SLUG, SCENE, [{"technique": "T"}], "work", [])
     path = storage.scene_key_path(data_dir, SLUG, SCENE)
     saved = json.loads(path.read_text())
     del saved["setting"]
+    storage.write_json_atomic(path, saved)
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_key(data_dir, SLUG, SCENE)
+
+
+def test_a_key_keeps_two_cards_in_order(data_dir):
+    scene_state.write_key(data_dir, SLUG, SCENE, [{"id": "a"}, {"id": "b"}], "work", [])
+    assert scene_state.load_key(data_dir, SLUG, SCENE)["cards"] == [{"id": "a"}, {"id": "b"}]
+
+
+@pytest.mark.parametrize("cards", [[], [{"id": "a"}, {"id": "b"}, {"id": "c"}]])
+def test_a_key_cannot_be_written_with_no_card_or_three(data_dir, cards):
+    with pytest.raises(BookError, match="from 1 to 2 cards"):
+        scene_state.write_key(data_dir, SLUG, SCENE, cards, "work", [])
+    assert not storage.scene_key_path(data_dir, SLUG, SCENE).exists()
+
+
+def write_old_key(data_dir, **change):
+    """A key as an older version wrote it: one "card", no "cards"."""
+    old = {"schema_version": 1, "scene_id": SCENE, "card": {"id": "a", "technique": "T"}, "setting": "work",
+           "previous_scenes": [], "focus": None, **change}
+    old = {field: value for field, value in old.items() if value is not ...}
+    storage.write_json_atomic(storage.scene_key_path(data_dir, SLUG, SCENE), old)
+
+
+def test_a_key_with_one_card_is_read_as_a_list_of_one_card(data_dir):
+    write_old_key(data_dir)
+    key = scene_state.load_key(data_dir, SLUG, SCENE)
+    assert key["cards"] == [{"id": "a", "technique": "T"}] and "card" not in key
+
+
+def test_a_key_with_one_card_and_no_focus_field_is_read_with_both_changes(data_dir):
+    write_old_key(data_dir, focus=...)
+    key = scene_state.load_key(data_dir, SLUG, SCENE)
+    assert key["cards"] == [{"id": "a", "technique": "T"}] and key["focus"] is None
+
+
+def test_a_key_with_both_card_and_cards_is_damaged(data_dir):
+    write_old_key(data_dir, cards=[{"id": "b"}])
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_key(data_dir, SLUG, SCENE)
+
+
+@pytest.mark.parametrize("cards", [[], "x", [{"id": "a"}, {"id": "b"}, {"id": "c"}], ["a"], None])
+def test_a_key_with_cards_that_are_not_one_or_two_cards_is_damaged(data_dir, cards):
+    scene_state.write_key(data_dir, SLUG, SCENE, [{"id": "a"}], "work", [])
+    path = storage.scene_key_path(data_dir, SLUG, SCENE)
+    saved = json.loads(path.read_text())
+    saved["cards"] = cards
     storage.write_json_atomic(path, saved)
     with pytest.raises(BookError, match="damaged"):
         scene_state.load_key(data_dir, SLUG, SCENE)

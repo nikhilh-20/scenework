@@ -139,7 +139,12 @@ def test_read_groups_returns_the_groups_best_first_and_ignores_an_old_active_lis
                                      {"groups": [{"primary": 5, "duplicates": []}]},
                                      {"groups": [{"primary": "c01-01"}]},
                                      {"groups": [{"primary": "c01-01", "duplicates": "c01-02"}]},
-                                     {"groups": [{"primary": "c01-01", "duplicates": [3]}]}, {}])
+                                     {"groups": [{"primary": "c01-01", "duplicates": [3]}]},
+                                     {"groups": [{"primary": "c01-01", "duplicates": [], "score": 8, "relevance": 4}]},
+                                     {"groups": [{"primary": "c01-01", "duplicates": [], "related": "c01-02",
+                                                  "score": 8, "relevance": 4}]},
+                                     {"groups": [{"primary": "c01-01", "duplicates": [], "related": [3],
+                                                  "score": 8, "relevance": 4}]}, {}])
 def test_read_groups_rejects_a_damaged_file(book, content):
     storage.write_json_atomic(storage.ranking_path(book, SLUG), content)
     with pytest.raises(BookError, match="damaged"):

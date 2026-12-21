@@ -378,3 +378,42 @@ def test_write_text_new_refuses_a_link_that_points_nowhere(tmp_path):
     with pytest.raises(FileExistsError):
         storage.write_text_new(target, "x")
     assert not (tmp_path / "missing").exists()
+
+
+# --- append_jsonl_many ----------------------------------------------------------------------------------------
+
+def test_append_jsonl_many_writes_every_record_in_one_write_with_one_time(tmp_path, monkeypatch):
+    import builtins
+    path = tmp_path / "sub" / "log.jsonl"
+    writes = []
+    real_open = builtins.open
+
+    class Spy:
+        def __init__(self, handle):
+            self.handle = handle
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return self.handle.__exit__(*exc)
+
+        def write(self, text):
+            writes.append(text)
+            return self.handle.write(text)
+
+    monkeypatch.setattr(builtins, "open", lambda *a, **k: Spy(real_open(*a, **k)))
+    storage.append_jsonl_many(path, [{"a": 1}, {"b": "é"}])
+    monkeypatch.undo()
+    assert len(writes) == 1 and writes[0].count("\n") == 2
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert [{k: v for k, v in line.items() if k != "time"} for line in lines] == [{"a": 1}, {"b": "é"}]
+    assert lines[0]["time"] == lines[1]["time"]
+
+
+def test_append_jsonl_many_adds_to_an_existing_file_and_an_empty_list_changes_nothing(tmp_path):
+    path = tmp_path / "log.jsonl"
+    storage.append_jsonl(path, {"a": 1})
+    storage.append_jsonl_many(path, [])
+    storage.append_jsonl_many(path, [{"b": 2}])
+    assert [json.loads(line)["a" if "a" in line else "b"] for line in path.read_text().splitlines()] == [1, 2]

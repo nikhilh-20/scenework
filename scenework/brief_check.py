@@ -13,7 +13,7 @@ from scenework.errors import BookError, SchemaError
 logger = logging.getLogger(__name__)
 
 
-def _load_brief_problems(brief_path, scene_id, card, profile_values):
+def _load_brief_problems(brief_path, scene_id, cards, profile_values):
     """The problems of the brief file: it is missing, it is not clean JSON, or it breaks a brief rule."""
     if not brief_path.is_file():
         return [config.BRIEF_MISSING_PROBLEM]
@@ -21,12 +21,13 @@ def _load_brief_problems(brief_path, scene_id, card, profile_values):
         brief = jsonstrict.load_object(brief_path)
     except SchemaError as error:
         return error.problems
-    return brief_schema.brief_problems(brief, scene_id, card, profile_values)
+    return brief_schema.brief_problems(brief, scene_id, cards, profile_values)
 
 
-def _withhold_card_text(problems, card):
-    """Replace any problem message that contains the technique name or the quote with a fixed message."""
-    return [config.BRIEF_WITHHELD_PROBLEM if brief_schema.gives_away_card(problem, card) else problem
+def _withhold_card_text(problems, cards):
+    """Replace any problem message that contains the technique name or the quote of any card of the scene
+    with a fixed message."""
+    return [config.BRIEF_WITHHELD_PROBLEM if brief_schema.gives_away_any_card(problem, cards) else problem
             for problem in problems]
 
 
@@ -76,11 +77,11 @@ def check_brief(data_dir, scene_id):
     state = scene_state.load_state(data_dir, slug, scene_id)
     if state["status"] != config.SCENE_PENDING:
         raise BookError(f"The scene {scene_id} is not waiting for a brief.")
-    card = scene_state.load_key(data_dir, slug, scene_id)["card"]
+    cards = scene_state.load_key(data_dir, slug, scene_id)["cards"]
     profile_values = profile.profile_text_values(data_dir)
     brief_path = storage.scene_brief_path(data_dir, slug, scene_id)
     attempt = state["brief_attempts"] + 1
-    problems = _withhold_card_text(_load_brief_problems(brief_path, scene_id, card, profile_values), card)
+    problems = _withhold_card_text(_load_brief_problems(brief_path, scene_id, cards, profile_values), cards)
     if not problems:
         return _accept(data_dir, state, attempt)
     return _reject(data_dir, state, brief_path, attempt, problems)

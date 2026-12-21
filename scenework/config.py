@@ -230,12 +230,14 @@ HISTORY_GRADE = "grade"
 HISTORY_UNGRADED = "ungraded"
 HISTORY_OVERRULE = "overrule"
 HISTORY_UNDO = "undo"
-# Record type -> the fields it must have besides "type" and the "time" the log adds.
+# Record type -> the shapes it may have: each shape lists the fields besides "type" and the "time" the log
+# adds. The first shape is the one a new record has. A later shape is an older one that is still read: an
+# overrule written before scenes could have two cards has no "card_id" and applies to the scene's only card.
 HISTORY_FIELDS = {
-    HISTORY_GRADE: ("scene_id", "card_id", "setting", "score"),
-    HISTORY_UNGRADED: ("scene_id", "card_id", "setting"),
-    HISTORY_OVERRULE: ("scene_id", "score"),
-    HISTORY_UNDO: ("scene_id",),
+    HISTORY_GRADE: (("scene_id", "card_id", "setting", "score"),),
+    HISTORY_UNGRADED: (("scene_id", "card_id", "setting"),),
+    HISTORY_OVERRULE: (("scene_id", "card_id", "score"), ("scene_id", "score")),
+    HISTORY_UNDO: (("scene_id",),),
 }
 GRADE_SCORE_MIN = 0
 GRADE_SCORE_MAX = 3
@@ -247,6 +249,11 @@ WEAK_SCORE = 2
 WEAK_REPEAT_GAP = 2
 # How many of a card's latest scores are averaged to order weak cards.
 RECENT_GRADES = 3
+# A scene may practise a second, related card together with the main card. It does so only when at
+# least this many graded scenes have happened since the last scene that did (or, when none did, in all).
+PAIR_SCENE_GAP = 3
+# A scene has one card, or two when it is a pair scene.
+MAX_SCENE_CARDS = 2
 # The places a scene can be set in. The names are also the profile answers that describe them.
 SETTINGS = ("work", "daily_life")
 
@@ -288,9 +295,11 @@ SCENE_BRIEF_ACCEPTED_STATUSES = frozenset({SCENE_READY, SCENE_PLAYING, SCENE_END
 # before the field existed has the other set of keys and is read with difficulty null.
 SCENE_STATE_KEYS = frozenset({"scene_id", "slug", "card_id", "setting", "difficulty", "status", "brief_attempts",
                               "created", "updated"})
+# "cards" lists the full card of the scene (the main card first, then the second card of a pair scene).
 # "focus" is the user's own words for the situation to practise, or null. An answer key written before the
-# field existed has the other set of keys and is read with focus null.
-SCENE_KEY_KEYS = frozenset({"schema_version", "scene_id", "card", "setting", "previous_scenes", "focus"})
+# field existed has the other set of keys and is read with focus null. An answer key written before pair
+# scenes has one "card" instead of "cards" and is read with "cards" holding that card.
+SCENE_KEY_KEYS = frozenset({"schema_version", "scene_id", "cards", "setting", "previous_scenes", "focus"})
 SCENE_KEY_KEYS_WITHOUT_FOCUS = SCENE_KEY_KEYS - {"focus"}
 # session_id is the Claude Code session that started the scene (null when it could not be read).
 # An active scene file written before the field existed has the other set of keys and is read as null.
@@ -438,12 +447,13 @@ CAPTURE_AGENT_PATTERNS = {
 
 # --- Grading ---------------------------------------------------------------
 MAX_JUDGE_ATTEMPTS = 3
-# The grade must name the scene and the card it is for.
-GRADE_ID_FIELDS = ("scene_id", "card_id")
 # The judge's two yes/no answers about the partner.
 PARTNER_FLAG_FIELDS = ("partner_in_character", "partner_fair")
-GRADE_KEYS = frozenset({*GRADE_ID_FIELDS, *PARTNER_FLAG_FIELDS, "score", "summary", "evidence",
-                        "alternative_technique", "partner_notes"})
+# The judge's reply names the scene, holds one grade per card of the scene's key (in the key's order)
+# and says how the partner did.
+GRADE_KEYS = frozenset({"scene_id", "grades", *PARTNER_FLAG_FIELDS, "partner_notes"})
+# One grade of the reply: the card it is for, and how the user did with that card.
+GRADE_ITEM_KEYS = frozenset({"card_id", "score", "summary", "evidence", "alternative_technique"})
 EVIDENCE_KEYS = frozenset({"user_line", "comment"})
 # A quoted user line is at least this many words, so a single common word cannot pass as evidence.
 MIN_EVIDENCE_WORDS = 3
@@ -460,7 +470,7 @@ MAX_IDEAL_ATTEMPTS = 3
 MAX_IDEAL_LINE_CHARS = 1500
 # The ideal conversation is a short model to learn from; this is not a limit on a real scene.
 MAX_IDEAL_USER_LINES = 10
-IDEAL_KEYS = frozenset({"scene_id", "card_id", "lines", "takeaway"})
+IDEAL_KEYS = frozenset({"scene_id", "card_ids", "lines", "takeaway"})
 # A partner line has these keys; a user line also has a note (null or one sentence).
 IDEAL_PARTNER_LINE_KEYS = frozenset({"speaker", "text"})
 IDEAL_USER_LINE_KEYS = frozenset({"speaker", "text", "note", "replaces"})

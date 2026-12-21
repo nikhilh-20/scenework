@@ -285,12 +285,22 @@ def move_file(source, target):
 
 def append_jsonl(path, record):
     """Append one JSON line holding the record plus a UTC "time" field."""
+    append_jsonl_many(path, [record])
+
+
+def append_jsonl_many(path, records):
+    """Append one JSON line for each record (each with a UTC "time" field) in a single write.
+
+    The lines are joined first and written with one call, so a failure cannot leave only some of
+    them in the file (the two grade records of a pair scene must not be split).
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    stamped = {"time": utc_now_iso(), **record}
+    now = utc_now_iso()
+    text = "".join(json.dumps({"time": now, **record}, ensure_ascii=False) + "\n" for record in records)
     with open(path, "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps(stamped, ensure_ascii=False) + "\n")
-    logger.debug("appended %s record to %s", record.get("check", "a"), path)
+        handle.write(text)
+    logger.debug("appended %d record(s) to %s", len(records), path)
 
 
 def read_book_manifest(data_dir, slug):

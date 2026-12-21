@@ -226,20 +226,27 @@ When a hook says the scene is over:
    the problems listed and the next attempt number. On "failed", tell the user the scene
    could not be graded (it is logged as ungraded). There is no ideal conversation for an
    ungraded scene: skip items 3, 3a, 4 and 5 and go to item 6.
-3. Show the user the result plainly: the technique, the score (0 not used, 1 misused, 2 used,
-   3 used well), the summary, each piece of evidence with its comment, and the judge's note
-   on whether you (the partner) played fairly.
+3. Show the user the result plainly. `scene grade` prints "grades", one item per technique
+   practised in the scene (one, or two when the scene practised two related techniques; the
+   user is told about it only here). For each item show the technique,
+   the score (0 not used, 1 misused, 2 used, 3 used well), the summary and each piece of
+   evidence with its comment. Then, once for the whole scene, the judge's note on whether you
+   (the partner) played fairly. Remember each item's "card_id": items 3a and 5 use them.
 3a. **Progress.** Run `progress` and tell the user in one or two lines, in plain words, no JSON:
    this card's level for next time, and overall progress across all prepared books.
-   - The level: "last.level_next" is the level of the next scene for this card. Compare it with
-     this scene's difficulty (printed by `scene prepare`, if you still have it): say "harder",
-     "easier" or "the same level". If you do not have this scene's difficulty, just name the
-     next level.
+   - The level: "last_scene" lists the cards of the scene you just graded, one item each
+     ("card_id", "technique", "score", "level_next"), in the order of the grades. Name each
+     technique and the level of its next scene ("level_next"). For a scene with one card, compare
+     it with this scene's difficulty (printed by `scene prepare`, if you still have it): say
+     "harder", "easier" or "the same level"; if you do not have it, just name the next level.
+     For a scene with two cards, name the next level of each technique (the scene's difficulty
+     was the lower of the two, so do not compare).
    - Overall: "practised" of "cards" techniques practised, how many are at "easy", "firm" and
-     "hard" ("levels"), and how many are weak ("weak"). If "last" is null (nothing graded, for
+     "hard" ("levels"), and how many are weak ("weak"). If "last_scene" is empty (nothing graded, for
      example after the only grade was undone), say only that nothing is graded yet.
    Keep it short. If the command fails, give its one-line message and go on.
-4. **Ideal conversation.** Make a realistic better version of the same conversation. K is the
+4. **Ideal conversation.** Make a realistic better version of the same conversation. A scene with two
+   techniques gets one version that uses both. K is the
    attempt number: it starts at 1 and the most is 3. <grade_path> is from `scene finish`.
    - (a) Start one `ideal-writer` subagent: "Scene id <scene_id>. Key file: <key_path>. Brief
      file: <brief_path>. Transcript file: <transcript_path>. Grade file:
@@ -263,11 +270,15 @@ When a hook says the scene is over:
      then a colon. Start each user line with "You:". Under each user line, show its "note" in
      italics when it is not null, and, when "your_line" is not null, "You said: <your_line>".
      End with the "takeaway". Say nothing about the judge's checks.
-5. Tell the user they can overrule the score or undo the grade. The ideal conversation does not
-   change the score. If they overrule, run `scene overrule <scene_id> <score>`, then show the
-   progress again (item 3a): the scene keeps its place, so "last" is still this scene's card.
-   If they undo, run `scene undo <scene_id>`. Do not use "last" now: it is the newest remaining
-   graded scene, often another technique, or null. Say this technique goes back to the level this
-   scene had (`scene prepare` printed it; if you do not have it, say only that the grade no longer
-   counts), then run `progress` and give only the overall counts (item 3a, "Overall").
+5. Tell the user they can overrule a score or undo the grade. The ideal conversation does not
+   change the score. For a scene with two techniques, say that an overrule is for one technique
+   at a time and that undo removes both grades; the card ids are in the grade output (item 3), so
+   match the technique the user names to its "card_id". If they overrule, run
+   `scene overrule <scene_id> <score> <card_id>` (leave the card id out only for a scene with one
+   technique), then show the progress again (item 3a): the scene keeps its place, so "last_scene"
+   is still this scene's cards. If they undo, run `scene undo <scene_id>`. Do not use "last_scene"
+   now: it is the newest remaining graded scene, often other techniques, or empty. Say the
+   technique (or both techniques) goes back to the level this scene had (`scene prepare` printed
+   it; if you do not have it, say only that the grade no longer counts), then run `progress` and
+   give only the overall counts (item 3a, "Overall").
 6. Say: "Type /clear, then /practice for the next scene."

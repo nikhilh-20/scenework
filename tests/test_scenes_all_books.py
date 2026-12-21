@@ -41,7 +41,7 @@ def waiting_scene(data_dir, slug, card_id, number, status="pending", created=Non
     """A scene that waits for its brief (pending) or has an unplayed brief (ready), made at a chosen time."""
     scene_id = f"s2025010{number}-000000-aaaa"
     state = scene_state.create_state(data_dir, slug, scene_id, card_id, "work", "easy")
-    scene_state.write_key(data_dir, slug, scene_id, scenes._find_card(data_dir, slug, card_id), "work", [], focus)
+    scene_state.write_key(data_dir, slug, scene_id, [scenes._find_card(data_dir, slug, card_id)], "work", [], focus)
     state["status"] = status
     if created:
         state["created"] = created
@@ -76,7 +76,7 @@ def test_the_scene_is_stored_in_the_book_of_its_card(books):
 
 def test_the_key_holds_the_card_of_the_chosen_book(books):
     out = scenes.prepare_scene(books)
-    assert key_of(books, A, out["scene_id"])["card"]["id"] == "c01-01"
+    assert key_of(books, A, out["scene_id"])["cards"][0]["id"] == "c01-01"
     [record] = [json.loads(line) for line in storage.checks_log_path(books, A).read_text().splitlines()
                 if '"scene_prepared"' in line]
     assert record["scene_id"] == out["scene_id"]
@@ -294,14 +294,14 @@ def test_a_focused_prepare_uses_the_focus_cards_of_every_book_in_the_merged_orde
     make_focus(books, B, ["c01-01", "c01-02"])
     # Merged order of the focus cards: B c01-01 (9), A c01-02 (8), B c01-02 (7), A c02-01 (6).
     out = scenes.prepare_scene(books, focused=True)
-    assert out["book"] == B and key_of(books, B, out["scene_id"])["card"]["id"] == "c01-01"
+    assert out["book"] == B and key_of(books, B, out["scene_id"])["cards"][0]["id"] == "c01-01"
     assert key_of(books, B, out["scene_id"])["focus"] == FOCUS_TEXT
 
 
 def test_a_focused_prepare_leaves_out_a_book_without_a_focus_file(books):
     make_focus(books, B, ["c02-01"])
     out = scenes.prepare_scene(books, focused=True)
-    assert out["book"] == B and key_of(books, B, out["scene_id"])["card"]["id"] == "c02-01"
+    assert out["book"] == B and key_of(books, B, out["scene_id"])["cards"][0]["id"] == "c02-01"
 
 
 def test_each_book_puts_its_own_focus_text_in_its_key(books):

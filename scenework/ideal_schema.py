@@ -11,7 +11,7 @@ import logging
 import re
 
 from scenework import config
-from scenework.grade_schema import id_problems
+from scenework.grade_schema import scene_id_problems
 from scenework.schema_rules import check_exact_keys, check_text
 
 logger = logging.getLogger(__name__)
@@ -146,15 +146,25 @@ def _lines_problems(lines, opening_line, real_user_texts):
     return problems
 
 
-def ideal_problems(ideal, scene_id, card_id, opening_line, real_user_texts):
+def _card_ids_problems(ideal, card_ids):
+    """The reply's card_ids must be the ids of the cards of the scene's key, in the key's order."""
+    if "card_ids" in ideal and ideal["card_ids"] != list(card_ids):
+        return [f"card_ids must be {list(card_ids)}"]
+    return []
+
+
+def ideal_problems(ideal, scene_id, card_ids, opening_line, real_user_texts):
     """Every problem of the ideal writer's reply, as a list of messages (empty when it is fine).
+
+    card_ids are the ids of the cards of the scene's key (one or two), in the key's order.
 
     opening_line is the first line of the real transcript, which the ideal
     conversation must start with. real_user_texts are the texts of the user's real
     lines in order; each "replaces" must be one of them.
     """
     problems = check_exact_keys(ideal, config.IDEAL_KEYS, "ideal")
-    problems += id_problems(ideal, scene_id, card_id)
+    problems += scene_id_problems(ideal, scene_id)
+    problems += _card_ids_problems(ideal, card_ids)
     if "takeaway" in ideal:
         problems += check_text(ideal["takeaway"], "takeaway")
     if "lines" in ideal:

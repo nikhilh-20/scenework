@@ -31,6 +31,11 @@ def gives_away_card(text, card):
         or _fold(card["quote"]) in folded
 
 
+def gives_away_any_card(text, cards):
+    """True if the text gives away any of the cards of the scene (see gives_away_card)."""
+    return any(gives_away_card(text, card) for card in cards)
+
+
 def _field_problems(brief):
     """Every field that is present must be a non-empty string of a limited length."""
     problems = []
@@ -59,20 +64,23 @@ def _basis_problems(brief, profile_values):
     return problems
 
 
-def _give_away_problems(brief, card):
-    """No field except profile_basis may name the technique or copy the quote."""
+def _give_away_problems(brief, cards):
+    """No field except profile_basis may name the technique or copy the quote of any card of the scene."""
     return [f"{field} names the technique or copies the card's quote"
             for field in config.BRIEF_FIELDS
             if field != config.BRIEF_PROFILE_BASIS and isinstance(brief.get(field), str)
-            and gives_away_card(brief[field], card)]
+            and gives_away_any_card(brief[field], cards)]
 
 
-def brief_problems(brief, scene_id, card, profile_values):
-    """Every problem of a brief, as a list of messages (empty when the brief is fine)."""
+def brief_problems(brief, scene_id, cards, profile_values):
+    """Every problem of a brief, as a list of messages (empty when the brief is fine).
+
+    cards are the one or two cards of the scene's answer key; the brief must give away none of them.
+    """
     problems = check_exact_keys(brief, config.BRIEF_FIELDS, "brief")
     problems += _field_problems(brief)
     problems += _scene_id_problems(brief, scene_id)
     problems += _basis_problems(brief, profile_values)
-    problems += _give_away_problems(brief, card)
+    problems += _give_away_problems(brief, cards)
     logger.debug("brief of %s: %d problems", scene_id, len(problems))
     return problems

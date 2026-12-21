@@ -19,14 +19,14 @@ def partner(text="It is the timing, mostly."):
 
 
 def good(**overrides):
-    ideal = {"scene_id": SCENE, "card_id": CARD, "lines": [partner(OPENING), user(), partner()],
+    ideal = {"scene_id": SCENE, "card_ids": [CARD], "lines": [partner(OPENING), user(), partner()],
              "takeaway": "Ask what is behind the date."}
     ideal.update(overrides)
     return ideal
 
 
-def problems(ideal, real=REAL):
-    return ideal_schema.ideal_problems(ideal, SCENE, CARD, OPENING, real)
+def problems(ideal, real=REAL, card_ids=(CARD,)):
+    return ideal_schema.ideal_problems(ideal, SCENE, list(card_ids), OPENING, real)
 
 
 def test_a_good_ideal_has_no_problems():
@@ -50,10 +50,28 @@ def test_missing_and_extra_keys_are_problems():
     assert problems(ideal) == ["ideal: missing key(s) takeaway", "ideal: unexpected key(s) extra"]
 
 
-@pytest.mark.parametrize("field,value", [("scene_id", "s20260101-000001-bbbb"), ("card_id", "c09-09"),
-                                         ("scene_id", 5), ("card_id", None)])
-def test_a_wrong_scene_or_card_id_is_a_problem(field, value):
-    assert problems(good(**{field: value})) == [f"{field} must be {SCENE if field == 'scene_id' else CARD}"]
+@pytest.mark.parametrize("value", ["s20260101-000001-bbbb", 5, None])
+def test_a_wrong_scene_id_is_a_problem(value):
+    assert problems(good(scene_id=value)) == [f"scene_id must be {SCENE}"]
+
+
+@pytest.mark.parametrize("value", [["c09-09"], [], None, "c01-01", CARD, [CARD, CARD], [5]])
+def test_wrong_card_ids_are_a_problem(value):
+    assert problems(good(card_ids=value)) == [f"card_ids must be {[CARD]}"]
+
+
+def test_the_old_single_card_id_field_is_rejected():
+    ideal = good()
+    del ideal["card_ids"]
+    ideal["card_id"] = CARD
+    assert problems(ideal) == ["ideal: missing key(s) card_ids", "ideal: unexpected key(s) card_id"]
+
+
+def test_two_card_ids_must_match_the_key_in_order():
+    assert problems(good(card_ids=[CARD, "c01-02"]), card_ids=(CARD, "c01-02")) == []
+    assert problems(good(card_ids=["c01-02", CARD]), card_ids=(CARD, "c01-02")) == [
+        f"card_ids must be {[CARD, 'c01-02']}"]
+    assert problems(good(card_ids=[CARD]), card_ids=(CARD, "c01-02")) == [f"card_ids must be {[CARD, 'c01-02']}"]
 
 
 @pytest.mark.parametrize("takeaway", ["", "   ", None, 5, ["x"]])

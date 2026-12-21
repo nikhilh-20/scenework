@@ -8,8 +8,8 @@ CARD = {"technique": "Mirroring (echo)", "quote": "Repeat the last three words y
 VALUES = list(PROFILE.values())
 
 
-def problems(brief, card=CARD):
-    return brief_schema.brief_problems(brief, SCENE, card, VALUES)
+def problems(brief, card=CARD, *more_cards):
+    return brief_schema.brief_problems(brief, SCENE, [card, *more_cards], VALUES)
 
 
 def test_a_good_brief_has_no_problems():
@@ -93,7 +93,7 @@ def test_basis_not_in_the_profile_is_rejected():
 def test_basis_with_curly_quotes_still_matches():
     profile = ["I can't stop the \u201cweekly\u201d meeting from running long."]
     brief = good_brief(SCENE, profile_basis="can't stop the \"weekly\" meeting")
-    assert brief_schema.brief_problems(brief, SCENE, CARD, profile) == []
+    assert brief_schema.brief_problems(brief, SCENE, [CARD], profile) == []
 
 
 @pytest.mark.parametrize("text", ["Try MIRRORING her words.", "mirroring (echo) works", "Mirroring (Echo)",
@@ -136,3 +136,30 @@ def test_technique_names_variants():
     assert brief_schema.technique_names("Mirroring (echo)") == {"mirroring (echo)", "mirroring"}
     assert brief_schema.technique_names("Labels") == {"labels"}
     assert brief_schema.technique_names("(only)") == {"(only)"}
+
+
+# --- a scene with two cards ---------------------------------------------------------------------------
+
+SECOND_CARD = {"technique": "Calibrated questions", "quote": "Ask how, never why, when you need them to solve it."}
+
+
+def test_a_brief_that_names_the_second_technique_is_rejected():
+    result = problems(good_brief(SCENE, scene="You ask calibrated questions"), CARD, SECOND_CARD)
+    assert result == ["scene names the technique or copies the card's quote"]
+
+
+def test_a_brief_that_copies_the_second_quote_is_rejected():
+    brief = good_brief(SCENE, holds_if="Ask how, never why, when you need them to solve it.")
+    assert problems(brief, CARD, SECOND_CARD) == ["holds_if names the technique or copies the card's quote"]
+
+
+def test_the_first_card_is_still_checked_in_a_pair_scene():
+    assert problems(good_brief(SCENE, scene="uses mirroring (echo)"), CARD, SECOND_CARD) != []
+
+
+def test_the_second_technique_is_not_checked_when_the_scene_has_one_card():
+    assert problems(good_brief(SCENE, scene="You ask calibrated questions"), CARD) == []
+
+
+def test_a_brief_that_gives_away_neither_card_has_no_problems_in_a_pair_scene():
+    assert problems(good_brief(SCENE), CARD, SECOND_CARD) == []

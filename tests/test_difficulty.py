@@ -81,14 +81,14 @@ def test_an_overrule_changes_the_level(data_dir):
     grade(data_dir, 1, "c01-01", 3)
     grade(data_dir, 2, "c01-01", 3)
     assert level(data_dir) == "hard"
-    history.append_record(data_dir, SLUG, "overrule", {"scene_id": "s20260101-000002-aaaa", "score": 1})
+    history.append_record(data_dir, SLUG, "overrule", {"scene_id": "s20260101-000002-aaaa", "card_id": "c01-01", "score": 1})
     assert level(data_dir) == "easy"          # the scores are now 3 then 1
 
 
 def test_an_overrule_upwards_changes_the_level(data_dir):
     grade(data_dir, 1, "c01-01", 2)
     assert level(data_dir) == "easy"
-    history.append_record(data_dir, SLUG, "overrule", {"scene_id": "s20260101-000001-aaaa", "score": 3})
+    history.append_record(data_dir, SLUG, "overrule", {"scene_id": "s20260101-000001-aaaa", "card_id": "c01-01", "score": 3})
     assert level(data_dir) == "firm"
 
 
@@ -104,3 +104,21 @@ def test_an_ungraded_scene_does_not_move_the_level(data_dir):
     history.append_record(data_dir, SLUG, "ungraded", {"scene_id": "s20260101-000002-aaaa", "card_id": "c01-01",
                                                        "setting": "work"})
     assert level(data_dir) == "firm"
+
+
+# --- a scene with two cards ----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("levels,expected", [
+    (["hard", "easy"], "easy"), (["easy", "hard"], "easy"), (["firm", "hard"], "firm"),
+    (["hard", "firm"], "firm"), (["hard", "hard"], "hard"), (["firm", "firm"], "firm"), (["easy"], "easy"),
+    (["hard"], "hard"),
+])
+def test_a_scene_has_the_easiest_level_of_its_cards(levels, expected):
+    assert difficulty.easiest_level(levels) == expected
+
+
+def test_no_levels_or_an_unknown_level_is_an_error():
+    with pytest.raises(ValueError, match="no levels"):
+        difficulty.easiest_level([])
+    with pytest.raises(ValueError, match="Unknown difficulty level"):
+        difficulty.easiest_level(["easy", "brutal"])

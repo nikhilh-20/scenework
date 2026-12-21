@@ -9,6 +9,7 @@ return plain lists; scheduler.py and difficulty.py work on them without reading 
 import logging
 
 from scenework import config, history, ranking, scene_state
+from scenework.errors import BookError
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,28 @@ def practice_card_ids(data_dir, slug):
     ranking.read_groups).
     """
     return [group["primary"] for group in ranking.read_groups(data_dir, slug)]
+
+
+def related_primaries(data_dir, slug, card_id):
+    """The related cards of a card as (slug, primary card id) pairs, in the order the ranking lists them.
+
+    The card's group in ranking.json lists related card ids. A related id may be a duplicate inside
+    another group, so it is mapped to the primary of that group. The card's own group is left out and
+    each primary is listed once. Related cards are always in the card's own book. A card that is
+    not the primary of a group is a BookError.
+    """
+    groups = ranking.read_groups(data_dir, slug)
+    own = [group for group in groups if group["primary"] == card_id]
+    if not own:
+        raise BookError(f"The card {card_id} is not the primary card of a group in the ranking of {slug}.")
+    primary_of = {member: group["primary"] for group in groups for member in [group["primary"], *group["duplicates"]]}
+    unknown = [related_id for related_id in own[0]["related"] if related_id not in primary_of]
+    if unknown:
+        raise BookError(f"The ranking of {slug} lists related cards that are in no group: {', '.join(unknown)}.")
+    related = [primary_of[related_id] for related_id in own[0]["related"]]
+    found = [(slug, primary) for primary in dict.fromkeys(related) if primary != card_id]
+    logger.debug("related cards of %s in %s: %s", card_id, slug, found)
+    return found
 
 
 def _merge_key(slug, position, group):

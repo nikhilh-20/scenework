@@ -118,7 +118,7 @@ def test_prepare_focused_through_the_command(book, capsys):
     assert code == 0 and err == "" and out.count("\n") == 1
     assert set(prepared) == {"scene_id", "book", "key_path", "brief_path", "status", "difficulty", "not_ready"} and prepared["status"] == "pending"
     key = json.loads(open(prepared["key_path"]).read())
-    assert key["card"]["id"] == "c02-01" and key["focus"] == FOCUS_TEXT
+    assert key["cards"][0]["id"] == "c02-01" and key["focus"] == FOCUS_TEXT
     assert "c02-01" not in out and FOCUS_TEXT not in out
 
 
@@ -133,5 +133,5 @@ def test_prepare_without_the_flag_makes_an_unfocused_scene(book, capsys):
     run(capsys, "focus", "check", SLUG, "1", *arg(book))
     prepared = json.loads(run(capsys, "scene", "prepare", *arg(book))[1])
     key = json.loads(open(prepared["key_path"]).read())
-    assert key["card"]["id"] == "c01-01" and key["focus"] is None
+    assert key["cards"][0]["id"] == "c01-01" and key["focus"] is None
     assert not storage.focus_path(book, SLUG).exists()

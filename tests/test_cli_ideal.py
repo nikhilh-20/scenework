@@ -63,7 +63,7 @@ def test_accept_ideal_ok_prints_the_conversation(scene, data_dir, capsys):
     result = json.loads(out)
     assert code == 0 and err == "" and out.count("\n") == 1
     assert result["status"] == "ok" and result["takeaway"] and result["lines"][1]["your_line"] == REAL_USER_LINES[0]
-    assert {"technique", "counterpart_role"} <= set(result)
+    assert {"techniques", "counterpart_role"} <= set(result)
 
 
 def test_accept_ideal_retry_and_failed_exit_zero(scene, data_dir, capsys):

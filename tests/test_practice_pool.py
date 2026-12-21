@@ -136,3 +136,55 @@ def test_read_all_states_lists_each_book(data_dir):
     scene_state.create_state(data_dir, B, "s20260101-000001-bbbb", "c01-01", "work", "easy")
     result = practice_pool.read_all_states(data_dir, [A, B])
     assert result[A] == [] and [s["scene_id"] for s in result[B]] == ["s20260101-000001-bbbb"]
+
+
+# --- related_primaries -------------------------------------------------------------------------------------------
+
+def book_with_groups(data_dir, groups, slug=A):
+    make_ranked_book(data_dir, slug, groups)
+
+
+def test_related_cards_come_back_as_slug_pairs_in_the_ranking_order(data_dir):
+    from tests.book_factory import group
+    book_with_groups(data_dir, [group("c01-01", related=["c02-01", "c01-02"]), group("c01-02"), group("c02-01")])
+    assert practice_pool.related_primaries(data_dir, A, "c01-01") == [(A, "c02-01"), (A, "c01-02")]
+
+
+def test_a_related_duplicate_is_mapped_to_the_primary_of_its_group_and_listed_once(data_dir):
+    from tests.book_factory import group
+    book_with_groups(data_dir, [group("c01-01", related=["c02-01", "c01-02"]),
+                                group("c01-02", duplicates=["c02-01"])])
+    assert practice_pool.related_primaries(data_dir, A, "c01-01") == [(A, "c01-02")]
+
+
+def test_a_card_without_related_cards_has_none(data_dir):
+    from tests.book_factory import group
+    book_with_groups(data_dir, [group("c01-01"), group("c01-02"), group("c02-01")])
+    assert practice_pool.related_primaries(data_dir, A, "c01-01") == []
+
+
+def test_related_cards_of_a_card_that_is_not_a_primary_are_an_error(data_dir):
+    from tests.book_factory import group
+    book_with_groups(data_dir, [group("c01-01", duplicates=["c01-02"]), group("c02-01")])
+    with pytest.raises(BookError, match="not the primary card of a group"):
+        practice_pool.related_primaries(data_dir, A, "c01-02")
+
+
+def test_related_cards_are_read_from_the_cards_own_book(data_dir):
+    from tests.book_factory import group
+    book_with_groups(data_dir, [group("c01-01", related=["c01-02"]), group("c01-02"), group("c02-01")], A)
+    book_with_groups(data_dir, [group("c01-01"), group("c01-02", related=["c02-01"]), group("c02-01")], B)
+    assert practice_pool.related_primaries(data_dir, A, "c01-01") == [(A, "c01-02")]
+    assert practice_pool.related_primaries(data_dir, B, "c01-01") == []
+    assert practice_pool.related_primaries(data_dir, B, "c01-02") == [(B, "c02-01")]
+
+
+def test_a_related_id_that_is_in_no_group_is_an_error_not_skipped(data_dir):
+    from tests.book_factory import group
+    book_with_groups(data_dir, [group("c01-01", related=["c01-02"]), group("c01-02"), group("c02-01")])
+    # The ranking check refuses an unknown id, so the damaged file is written directly.
+    saved = json.loads(storage.ranking_path(data_dir, A).read_text())
+    saved["groups"][0]["related"] = ["c01-02", "c99-99"]
+    storage.write_json_atomic(storage.ranking_path(data_dir, A), saved)
+    with pytest.raises(BookError, match="related cards that are in no group: c99-99"):
+        practice_pool.related_primaries(data_dir, A, "c01-01")

@@ -81,9 +81,11 @@ def test_a_whole_scene_from_prepare_to_grade(data_dir, tmp_path, capsys):
     # The judge's final message is saved by the subagent-stop hook, then graded.
     key = json.load(open(finished["key_path"]))
     judge_reply = json.dumps({
-        "scene_id": scene, "card_id": key["card"]["id"], "score": 3, "summary": "Labelled the pressure.",
-        "evidence": [{"user_line": "it sounds like your client is putting a lot of pressure", "comment": "Label."}],
-        "alternative_technique": None, "partner_in_character": True, "partner_fair": True, "partner_notes": "Fair."})
+        "scene_id": scene, "grades": [{
+            "card_id": key["cards"][0]["id"], "score": 3, "summary": "Labelled the pressure.",
+            "evidence": [{"user_line": "it sounds like your client is putting a lot of pressure", "comment": "Label."}],
+            "alternative_technique": None}],
+        "partner_in_character": True, "partner_fair": True, "partner_notes": "Fair."})
     judge_path = storage.raw_grade_path(data_dir, SLUG, scene, 1)
     judge_transcript = tmp_path / "judge.jsonl"
     judge_transcript.write_text(json.dumps({"type": "user", "message": {"content": f"Scene id {scene}.\n"
@@ -95,7 +97,8 @@ def test_a_whole_scene_from_prepare_to_grade(data_dir, tmp_path, capsys):
     assert judge_path.read_text() == judge_reply
 
     graded = command(capsys, data_dir, "scene", "grade", scene, "1")
-    assert graded["status"] == "ok" and graded["score"] == 3 and graded["technique"] == key["card"]["technique"]
+    assert graded["status"] == "ok"
+    assert [(g["score"], g["technique"]) for g in graded["grades"]] == [(3, key["cards"][0]["technique"])]
     assert command(capsys, data_dir, "practice", "summary", SLUG)["cards"][0]["times_practised"] == 1
 
     usage = [json.loads(line) for line in storage.usage_log_path(data_dir).read_text().splitlines()]

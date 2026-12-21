@@ -5,8 +5,8 @@ check_ideal checks its shape and, when it is fine, writes the conversation as a
 transcript file, so a fresh judge can read it like any transcript (the judge is
 not told that it is an ideal conversation). The judge's reply is saved to
 raw/ideal-grade-<scene id>-aK.json. accept_ideal accepts the conversation only when
-that judge gave the top score and said the other person stayed in character and was
-fair. A reply that fails is never repaired; the writer is asked again, and after
+that judge gave the top score to every card of the scene and said the other person stayed
+in character and was fair. A reply that fails is never repaired; the writer is asked again, and after
 MAX_IDEAL_ATTEMPTS there is no ideal conversation for the scene. The real score of
 the scene is never changed: nothing here touches the history.
 Both commands print techniques and grades, so they refuse to run while a scene is in play.
@@ -35,6 +35,11 @@ def _open_scene_slug(data_dir, scene_id, attempt):
     if storage.scene_ideal_path(data_dir, slug, scene_id).exists():
         raise BookError(f"The scene {scene_id} already has an ideal conversation.")
     return slug
+
+
+def _card_ids(key):
+    """The ids of the cards of an answer key, in the key's order."""
+    return [card["id"] for card in key["cards"]]
 
 
 def _opening_line(real_lines, scene_id):
@@ -98,12 +103,12 @@ def check_ideal(data_dir, scene_id, attempt):
     "retry" (a problem and attempts remain) and "failed" (a problem on the last attempt).
     """
     slug = _open_scene_slug(data_dir, scene_id, attempt)
-    card = scene_state.load_key(data_dir, slug, scene_id)["card"]
+    card_ids = _card_ids(scene_state.load_key(data_dir, slug, scene_id))
     real_lines = transcript.read_lines(data_dir, slug, scene_id)
     opening = _opening_line(real_lines, scene_id)
     ideal, problems = _load_reply(storage.raw_ideal_path(data_dir, slug, scene_id, attempt))
     if ideal is not None:
-        problems = ideal_schema.ideal_problems(ideal, scene_id, card["id"], opening,
+        problems = ideal_schema.ideal_problems(ideal, scene_id, card_ids, opening,
                                                transcript.user_texts(real_lines))
     if problems:
         return _reject(data_dir, slug, config.CHECK_IDEAL_CHECK, scene_id, attempt, problems)
@@ -121,13 +126,13 @@ def _ideal_user_texts(ideal_lines):
 
 
 def _verdict_problems(grade):
-    """What the judge found, in words the writer can act on. Empty when it is the top score and the partner was fine.
+    """What the judge found, in words the writer can act on. Empty when every card has the top score and the
+    partner was fine.
 
     Only called for a grade that already passed its format check.
     """
-    problems = []
-    if grade["score"] != config.GRADE_SCORE_MAX:
-        problems.append(f"the judge scored it {grade['score']} of {config.GRADE_SCORE_MAX}: {grade['summary']}")
+    problems = [f"the judge scored card {item['card_id']} {item['score']} of {config.GRADE_SCORE_MAX}: {item['summary']}"
+                for item in grade["grades"] if item["score"] != config.GRADE_SCORE_MAX]
     if not grade["partner_in_character"]:
         problems.append(f"the judge said the other person did not stay in character: {grade['partner_notes']}")
     if not grade["partner_fair"]:
@@ -135,17 +140,18 @@ def _verdict_problems(grade):
     return problems
 
 
-def _judge_problems(data_dir, slug, scene_id, attempt, card_id, user_texts):
+def _judge_problems(data_dir, slug, scene_id, attempt, card_ids, user_texts):
     """(the judge's reply or None, its problems) for the ideal conversation.
 
     The reply is checked like a real grade, against the ideal's user lines. A reply that is
-    not usable is a problem on its own; one that is usable but is not the top score is a problem too.
+    not usable is a problem on its own; one that is usable but does not give every card the top score is a
+    problem too.
     """
     grade, problems = _load_reply(storage.raw_ideal_grade_path(data_dir, slug, scene_id, attempt))
     if grade is None:
         return None, problems
     grading.log_quote_checks(data_dir, slug, scene_id, attempt, grade, user_texts, ideal=True)
-    problems = grade_schema.grade_problems(grade, scene_id, card_id, user_texts)
+    problems = grade_schema.grade_problems(grade, scene_id, card_ids, user_texts)
     if problems:
         return grade, [f"the judge's grade could not be used: {problem}" for problem in problems]
     return grade, _verdict_problems(grade)
@@ -170,15 +176,16 @@ def _accept(data_dir, slug, scene_id, attempt, ideal, grade):
     Everything the result needs is read before the file is written, so a failed
     read never leaves an accepted conversation that was not shown.
     """
-    card = scene_state.load_key(data_dir, slug, scene_id)["card"]
+    cards = scene_state.load_key(data_dir, slug, scene_id)["cards"]
     brief = storage.read_json(storage.scene_brief_path(data_dir, slug, scene_id))
-    result = {"status": config.STATUS_OK, "technique": card["technique"],
+    result = {"status": config.STATUS_OK, "techniques": [card["technique"] for card in cards],
               "counterpart_role": brief["counterpart_role"],
               "lines": _shown_lines(ideal["lines"]), "takeaway": ideal["takeaway"]}
     try:
         storage.write_json_new(storage.scene_ideal_path(data_dir, slug, scene_id), {
-            "scene_id": scene_id, "card_id": ideal["card_id"], "attempt": attempt, "lines": ideal["lines"],
-            "takeaway": ideal["takeaway"], "judge_summary": grade["summary"], "accepted_at": storage.utc_now_iso()})
+            "scene_id": scene_id, "card_ids": ideal["card_ids"], "attempt": attempt, "lines": ideal["lines"],
+            "takeaway": ideal["takeaway"], "judge_summaries": [item["summary"] for item in grade["grades"]],
+            "accepted_at": storage.utc_now_iso()})
     except FileExistsError:
         raise BookError(f"The scene {scene_id} already has an ideal conversation.") from None
     _log_result(data_dir, slug, config.CHECK_IDEAL_ACCEPT, scene_id, attempt, config.STATUS_OK, [])
@@ -190,18 +197,18 @@ def accept_ideal(data_dir, scene_id, attempt):
     """Check raw/ideal-grade-<scene id>-aK.json and accept the ideal conversation of that attempt.
 
     The conversation must have passed check_ideal first (its transcript file exists).
-    Statuses: "ok" (saved as scenes/<scene id>.ideal.json; the result has the technique,
-    the counterpart's role, the lines and the takeaway), "retry" (the judge did not give the top
-    score or a problem, and attempts remain; the problems say what the judge found) and
-    "failed" (the same on the last attempt).
+    Statuses: "ok" (saved as scenes/<scene id>.ideal.json; the result has the techniques of the
+    scene's cards, the counterpart's role, the lines and the takeaway), "retry" (the judge did not give
+    every card the top score, or a problem, and attempts remain; the problems say what the judge found)
+    and "failed" (the same on the last attempt).
     """
     slug = _open_scene_slug(data_dir, scene_id, attempt)
     if not storage.raw_ideal_transcript_path(data_dir, slug, scene_id, attempt).is_file():
         logger.debug("accept-ideal of %s attempt %d refused: no judge transcript", scene_id, attempt)
         raise BookError(f"The ideal conversation of attempt {attempt} has not passed its check.")
-    card = scene_state.load_key(data_dir, slug, scene_id)["card"]
+    card_ids = _card_ids(scene_state.load_key(data_dir, slug, scene_id))
     ideal = jsonstrict.load_object(storage.raw_ideal_path(data_dir, slug, scene_id, attempt))
-    grade, problems = _judge_problems(data_dir, slug, scene_id, attempt, card["id"],
+    grade, problems = _judge_problems(data_dir, slug, scene_id, attempt, card_ids,
                                       _ideal_user_texts(ideal["lines"]))
     if problems:
         return _reject(data_dir, slug, config.CHECK_IDEAL_ACCEPT, scene_id, attempt, problems)

@@ -20,7 +20,7 @@
     python -m scenework scene grade <scene_id> <attempt> [--data-dir DIR]
     python -m scenework scene check-ideal <scene_id> <attempt> [--data-dir DIR]
     python -m scenework scene accept-ideal <scene_id> <attempt> [--data-dir DIR]
-    python -m scenework scene overrule <scene_id> <score> [--data-dir DIR]
+    python -m scenework scene overrule <scene_id> <score> [<card_id>] [--data-dir DIR]
     python -m scenework scene undo <scene_id> [--data-dir DIR]
     python -m scenework practice summary <slug> [--data-dir DIR]
     python -m scenework progress [--data-dir DIR]
@@ -159,8 +159,8 @@ def _run_scene_accept_ideal(args, data_dir):
 
 
 def _run_scene_overrule(args, data_dir):
-    """Replace a scene's score with the user's score."""
-    return grading.overrule_grade(data_dir, args.scene_id, args.score)
+    """Replace the score of one card of a scene with the user's score."""
+    return grading.overrule_grade(data_dir, args.scene_id, args.score, args.card_id)
 
 
 def _run_scene_undo(args, data_dir):
@@ -238,12 +238,13 @@ COMMANDS = {
 def _add_command(subparsers, name, key, help_text, arguments, flags=()):
     """Add one command to a parser; key selects its entry in COMMANDS.
 
-    arguments are (name, type) pairs. flags are names of options without a value (such as
-    "--focused"); each is True when it is given and False when it is not.
+    arguments are (name, type) pairs, or (name, type, OPTIONAL) for an argument that may be left out
+    (it is then None). flags are names of options without a value (such as "--focused"); each is True
+    when it is given and False when it is not.
     """
     parser = subparsers.add_parser(name, help=help_text)
-    for argument, kind in arguments:
-        parser.add_argument(argument, type=kind)
+    for argument, kind, *optional in arguments:
+        parser.add_argument(argument, type=kind, nargs="?" if optional else None)
     for flag in flags:
         parser.add_argument(flag, action="store_true")
     parser.add_argument("--data-dir", default=str(config.DEFAULT_DATA_DIR))
@@ -256,6 +257,10 @@ def _scene_id_argument(text):
         return storage.validate_scene_id(text)
     except BookError as error:
         raise argparse.ArgumentTypeError(str(error)) from None
+
+
+# Marks a command argument that may be left out (see _add_command).
+OPTIONAL = True
 
 
 # Commands that sit under a group word: group -> (name, help, arguments[, flags]) of each.
@@ -302,7 +307,8 @@ GROUPED_COMMANDS = {
          [("scene_id", _scene_id_argument), ("attempt", int)]),
         ("accept-ideal", "check the judge's reply on the ideal conversation and accept it",
          [("scene_id", _scene_id_argument), ("attempt", int)]),
-        ("overrule", "replace a scene's score", [("scene_id", _scene_id_argument), ("score", int)]),
+        ("overrule", "replace the score of one card of a scene (the card id is needed when the scene had two)",
+         [("scene_id", _scene_id_argument), ("score", int), ("card_id", str, OPTIONAL)]),
         ("undo", "make a scene's grade stop counting", [("scene_id", _scene_id_argument)]),
     ],
 }

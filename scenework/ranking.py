@@ -171,12 +171,13 @@ def _is_whole_number(value):
 
 
 def _usable_group(group):
-    """A stored group has a primary id (text), a list of duplicate ids (all text), and a score and a
-    relevance (whole numbers). Practice across books sorts the groups of every book by score and relevance."""
+    """A stored group has a primary id (text), a list of duplicate ids and a list of related ids (all text),
+    and a score and a relevance (whole numbers). Practice across books sorts the groups of every book by
+    score and relevance, and a pair scene reads the related ids."""
     return (isinstance(group, dict) and isinstance(group.get("primary"), str)
             and _is_whole_number(group.get("score")) and _is_whole_number(group.get("relevance"))
-            and isinstance(group.get("duplicates"), list)
-            and all(isinstance(card_id, str) for card_id in group["duplicates"]))
+            and all(isinstance(group.get(key), list) and all(isinstance(card_id, str) for card_id in group[key])
+                    for key in ("duplicates", "related")))
 
 
 def read_groups(data_dir, slug):

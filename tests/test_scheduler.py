@@ -6,8 +6,15 @@ ACTIVE = ["a", "b", "c", "d"]
 
 
 def grades(*pairs):
-    """Grades oldest first from (card_id, score) pairs."""
-    return [{"card_id": card_id, "score": score} for card_id, score in pairs]
+    """Grades oldest first from (card_id, score) pairs; each is a scene of its own."""
+    return [{"scene_id": f"scene-{number}", "card_id": card_id, "score": score}
+            for number, (card_id, score) in enumerate(pairs)]
+
+
+def pair_scene_grades(*scenes):
+    """Grades oldest first from scenes given as ((card_id, score), ...): a scene with two cards has two grades."""
+    return [{"scene_id": f"scene-{number}", "card_id": card_id, "score": score}
+            for number, scene in enumerate(scenes) for card_id, score in scene]
 
 
 def scenes(*pairs):
@@ -269,3 +276,40 @@ def test_the_setting_counts_of_a_card_do_not_include_the_same_id_in_another_book
 def test_a_setting_tie_avoids_the_setting_of_the_newest_scene_of_any_book():
     practised = scenes(((X, "c1"), "daily_life"), ((Y, "c2"), "work"))
     assert scheduler.pick_setting((X, "c2"), practised) == "daily_life"
+
+
+# --- scenes with two cards ----------------------------------------------------------------------------
+
+def test_a_pair_scene_counts_as_one_graded_scene_for_the_weak_repeat_gap():
+    # a is weak (latest 1). After it came one scene (b+c), then nothing: only 1 graded scene since a's own
+    # scene, which is below WEAK_REPEAT_GAP (2), so a is not due although two grades came after it.
+    history = pair_scene_grades((("a", 1),), (("b", 3), ("c", 3)))
+    assert scheduler.pick_card(["a", "d"], history, None) == "d"       # d is ungraded; a waits
+
+
+def test_a_weak_card_is_due_after_two_graded_scenes_even_when_they_are_pair_scenes():
+    history = pair_scene_grades((("a", 1),), (("b", 3), ("c", 3)), (("b", 3), ("c", 3)))
+    assert scheduler.pick_card(["a", "b", "c", "d"], history, None) == "a"
+
+
+def test_the_other_card_of_the_same_pair_scene_does_not_count_as_a_scene_after_the_weak_card():
+    # a and b were graded in the same scene; a is weak. Nothing came after the scene, so a is not due.
+    history = pair_scene_grades((("a", 1), ("b", 3)))
+    assert scheduler.pick_card(["a", "b", "c"], history, None) == "c"
+
+
+def test_cards_of_one_pair_scene_are_practised_in_the_order_of_the_pool_when_nothing_separates_them():
+    history = pair_scene_grades((("b", 3), ("a", 3)), (("c", 3),), (("d", 3),))
+    # a and b were last practised in the same scene (the oldest): the card higher in the pool goes first.
+    assert scheduler.pick_card(ACTIVE, history, None) == "a"
+
+
+def test_graded_scene_ids_lists_each_scene_once_oldest_first():
+    history = pair_scene_grades((("a", 1), ("b", 2)), (("c", 3),))
+    assert scheduler.graded_scene_ids(history) == ["scene-0", "scene-1"]
+
+
+def test_recent_mean_is_the_mean_of_the_last_scores_of_one_card():
+    history = grades(("a", 0), ("b", 3), ("a", 2), ("a", 2), ("a", 2))
+    assert scheduler.recent_mean(history, "a") == 2.0
+    assert scheduler.recent_mean(history, "b") == 3.0

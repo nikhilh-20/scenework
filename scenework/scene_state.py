@@ -123,27 +123,57 @@ def list_states(data_dir, slug):
 
 # --- Answer key of a scene -------------------------------------------------
 
-def write_key(data_dir, slug, scene_id, card, setting, previous_scenes, focus=None):
-    """Write the answer key: the full card, the setting, the text of earlier scenes for this card
-    and the user's focus text (None when the scene was not asked for by a focus)."""
+def write_key(data_dir, slug, scene_id, cards, setting, previous_scenes, focus=None):
+    """Write the answer key: the full cards of the scene (the main card first; a pair scene has two),
+    the setting, the text of earlier scenes for the main card and the user's focus text (None when the
+    scene was not asked for by a focus)."""
+    if not 1 <= len(cards) <= config.MAX_SCENE_CARDS:
+        raise BookError(f"A scene has from 1 to {config.MAX_SCENE_CARDS} cards.")
     storage.write_json_atomic(storage.scene_key_path(data_dir, slug, scene_id), {
-        "schema_version": config.SCHEMA_VERSION, "scene_id": scene_id, "card": card,
+        "schema_version": config.SCHEMA_VERSION, "scene_id": scene_id, "cards": cards,
         "setting": setting, "previous_scenes": previous_scenes, "focus": focus})
 
 
-def load_key(data_dir, slug, scene_id):
-    """Read a scene's answer key. A wrong set of keys is a BookError.
+def _with_current_key_fields(data, scene_id):
+    """An answer key from an older version, with the fields it did not have filled in.
 
-    A key written before the focus field existed has the other set of keys and is read with focus None.
+    A key without "focus" is read with focus null. A key with one "card" and no "cards" is read with
+    "cards" holding that card. A key of the current shape is returned as it is.
     """
-    path = storage.scene_key_path(data_dir, slug, scene_id)
-    data = storage.read_json(path)
-    if isinstance(data, dict) and set(data) == set(config.SCENE_KEY_KEYS_WITHOUT_FOCUS):
+    if not isinstance(data, dict):
+        return data
+    if "card" in data and "cards" not in data:
+        logger.debug("scene key %s has one card; read as a list of one card", scene_id)
+        data = {**{field: value for field, value in data.items() if field != "card"}, "cards": [data["card"]]}
+    if set(data) == set(config.SCENE_KEY_KEYS_WITHOUT_FOCUS):
         logger.debug("scene key %s has no focus field; read as null", scene_id)
         data = {**data, "focus": None}
+    return data
+
+
+def _key_fields_problem(data):
+    """Why the key's "focus" or "cards" value is not usable, or None when both are."""
+    if data["focus"] is not None and not (isinstance(data["focus"], str) and data["focus"].strip()):
+        return "the focus is not text"
+    cards = data["cards"]
+    if not isinstance(cards, list) or not 1 <= len(cards) <= config.MAX_SCENE_CARDS \
+            or not all(isinstance(card, dict) for card in cards):
+        return "the cards are not a list of one or two cards"
+    return None
+
+
+def load_key(data_dir, slug, scene_id):
+    """Read a scene's answer key; its "cards" is a list of one or two cards. A wrong set of keys is a BookError.
+
+    A key written by an older version is read as described in _with_current_key_fields.
+    """
+    path = storage.scene_key_path(data_dir, slug, scene_id)
+    data = _with_current_key_fields(storage.read_json(path), scene_id)
     if not isinstance(data, dict) or set(data) != set(config.SCENE_KEY_KEYS):
         raise _damaged(path)
-    if data["focus"] is not None and not (isinstance(data["focus"], str) and data["focus"].strip()):
+    problem = _key_fields_problem(data)
+    if problem:
+        logger.debug("scene key %s: %s", scene_id, problem)
         raise _damaged(path)
     return data
 

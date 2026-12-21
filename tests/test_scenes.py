@@ -134,9 +134,9 @@ def test_prepare_writes_the_key_with_the_full_card_and_the_setting(book):
     out = prepare(book)
     key = key_of(book, out["scene_id"])
     assert key["schema_version"] == 1 and key["scene_id"] == out["scene_id"]
-    assert key["card"] == {"id": "c01-01", "chapter": 1, "technique": "Mirroring (echo)",
+    assert key["cards"] == [{"id": "c01-01", "chapter": 1, "technique": "Mirroring (echo)",
                            "when_to_use": "When c01-01 applies.", "how": "Do c01-01.",
-                           "common_misuse": "Misusing c01-01.", "quote": card_quote("c01-01")}
+                           "common_misuse": "Misusing c01-01.", "quote": card_quote("c01-01")}]
     assert key["setting"] == "work" and key["previous_scenes"] == [] and key["focus"] is None
 
 
@@ -200,7 +200,7 @@ def accepted_scene(data_dir, card_id, number, status="finished", text=None, focu
     """Write a scene of the given card whose brief was accepted at some time."""
     scene_id = f"s2025010{number}-000000-aaaa"
     state = scene_state.create_state(data_dir, SLUG, scene_id, card_id, "work", "easy")
-    scene_state.write_key(data_dir, SLUG, scene_id, _find_card_text(data_dir, card_id), "work", [], focus)
+    scene_state.write_key(data_dir, SLUG, scene_id, [_find_card_text(data_dir, card_id)], "work", [], focus)
     state["status"] = status
     scene_state.save_state(data_dir, state)
     write_brief(data_dir, SLUG, scene_id, good_brief(scene_id, scene=text or f"Earlier scene {number}."))
@@ -691,7 +691,7 @@ def test_a_focused_prepare_picks_among_the_focus_cards_and_stores_the_text_in_th
     out = prepare_focused(book)
     assert state_of(book, out["scene_id"])["card_id"] == "c01-02"       # c01-01 is better ranked but not in the focus
     assert key_of(book, out["scene_id"])["focus"] == FOCUS_TEXT
-    assert key_of(book, out["scene_id"])["card"]["id"] == "c01-02"
+    assert key_of(book, out["scene_id"])["cards"][0]["id"] == "c01-02"
 
 
 def test_a_focused_prepare_prints_only_ids_paths_and_status(book):

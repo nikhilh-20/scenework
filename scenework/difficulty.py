@@ -38,3 +38,16 @@ def card_level(grades, card_id):
     level = level_for_scores(scores)
     logger.debug("difficulty of %s after scores %s: %s", card_id, scores, level)
     return level
+
+
+def easiest_level(levels):
+    """The easiest (lowest) of the given levels. A scene that practises two cards has the
+    lower of their two levels, so it is not harder than the card that is further behind allows."""
+    if not levels:
+        raise ValueError("There are no levels to choose from.")
+    unknown = [level for level in levels if level not in config.DIFFICULTY_LEVELS]
+    if unknown:
+        raise ValueError(f"Unknown difficulty level: {unknown[0]!r}.")
+    easiest = min(levels, key=config.DIFFICULTY_LEVELS.index)
+    logger.debug("difficulty of a scene with levels %s: %s", list(levels), easiest)
+    return easiest
