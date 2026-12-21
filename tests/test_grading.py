@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bookpractice import config, grading, history, scene_state, scenes, storage, transcript
-from bookpractice.errors import BookError
+from scenework import config, grading, history, scene_state, scenes, storage, transcript
+from scenework.errors import BookError
 from tests.book_factory import make_ranked_book, write_raw
 from tests.scene_factory import start_playing_scene
 

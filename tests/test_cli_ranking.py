@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from bookpractice import cli, profile, ranking, storage
+from scenework import cli, profile, ranking, storage
 from tests.book_factory import (PROFILE, group, make_split_book, write_cards_file, write_profile,
                                 write_ranking_reply)
 

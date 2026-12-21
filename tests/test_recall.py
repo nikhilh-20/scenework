@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bookpractice import recall, storage
-from bookpractice.errors import BookError, SchemaError
+from scenework import recall, storage
+from scenework.errors import BookError, SchemaError
 from tests.book_factory import QUOTE_CURLY, card, make_split_book, write_analyst_reply, write_raw
 
 SLUG = "demo"
@@ -16,7 +16,7 @@ def book(data_dir):
     """A book whose chapter 2 has key lessons and one accepted card (id c02-01)."""
     make_split_book(data_dir, SLUG)
     write_analyst_reply(data_dir, SLUG, 2, 1, [card(quote=QUOTE_CURLY)])
-    from bookpractice import cards
+    from scenework import cards
     assert cards.check_chapter(data_dir, SLUG, 2, 1)["status"] == "accepted"
     return data_dir
 
@@ -78,7 +78,7 @@ def test_curly_quote_and_spacing_differences_in_a_lesson_still_match(data_dir):
     lines = ["KEY LESSONS", "Don’t  split the difference — keep   talking until they    explain what matters most."]
     make_split_book(data_dir, SLUG, key_lessons={2: lines})
     write_analyst_reply(data_dir, SLUG, 2, 1, [card(quote=QUOTE_CURLY)])
-    from bookpractice import cards
+    from scenework import cards
     cards.check_chapter(data_dir, SLUG, 2, 1)
     text = "Don't split the difference - keep talking until they explain what matters most."
     write_report(data_dir, [lesson(text)])
@@ -126,7 +126,7 @@ def test_lesson_longer_than_sixty_words(data_dir):
     long_line = " ".join(f"word{i}" for i in range(61))
     make_split_book(data_dir, SLUG, key_lessons={2: ["KEY LESSONS", long_line]})
     write_analyst_reply(data_dir, SLUG, 2, 1, [card(quote=QUOTE_CURLY)])
-    from bookpractice import cards
+    from scenework import cards
     cards.check_chapter(data_dir, SLUG, 2, 1)
     write_report(data_dir, [lesson(long_line)])
     assert any("has 61 words" in p for p in problems_of(data_dir))
@@ -141,7 +141,7 @@ def test_lesson_with_ellipsis(book, text):
 def test_chapter_without_key_lessons_file(data_dir):
     make_split_book(data_dir, SLUG, key_lessons={})
     write_analyst_reply(data_dir, SLUG, 2, 1, [card(quote=QUOTE_CURLY)])
-    from bookpractice import cards
+    from scenework import cards
     cards.check_chapter(data_dir, SLUG, 2, 1)
     assert problems_of(data_dir) == ["Chapter 2 has no key lessons file"]
 
@@ -229,7 +229,7 @@ def test_each_call_logs_exactly_one_recall_result(book):
 def test_recall_decisions_are_logged_at_debug_level(book, caplog):
     import logging
     write_report(book, [lesson(covered_by=("zzz",))])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         problems_of(book)
         write_report(book, [lesson()])
         recall.check_recall(book, SLUG, 2)

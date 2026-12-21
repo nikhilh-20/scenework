@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from bookpractice import config
-from bookpractice.hooks import answer_key_guard
+from scenework import config
+from scenework.hooks import answer_key_guard
 
 SCENE = "s20260101-000001-aaaa"
 PROTECTED = [

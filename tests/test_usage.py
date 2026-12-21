@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bookpractice import storage, usage
-from bookpractice.errors import SchemaError
+from scenework import storage, usage
+from scenework.errors import SchemaError
 
 
 def assistant(message_id, model="claude-opus-5-5", usage_object=None, **extra):

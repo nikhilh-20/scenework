@@ -3,7 +3,7 @@ import zipfile
 
 from pypdf import PdfWriter
 
-from bookpractice import config
+from scenework import config
 
 WORD_NS = config.WORD_NAMESPACE
 MC_NS = config.MARKUP_COMPATIBILITY_NAMESPACE

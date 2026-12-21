@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from bookpractice import cli, config, profile, storage
+from scenework import cli, config, profile, storage
 from tests.book_factory import write_profile
 from tests.resume_factory import write_blank_pdf, write_docx, write_text_pdf, paragraph, text_run
 
@@ -63,7 +63,7 @@ def test_unexpected_failure_exits_three_and_hides_the_detail(tmp_path, data_dir,
     def explode(*args):
         raise RuntimeError("secret detail")
 
-    monkeypatch.setattr("bookpractice.resume.import_resume", explode)
+    monkeypatch.setattr("scenework.resume.import_resume", explode)
     path = tmp_path / "cv.txt"
     path.write_text("x")
     code, out, err = run(capsys, "profile", "resume", str(path), "--data-dir", str(data_dir))
@@ -88,13 +88,13 @@ def test_profile_check_reports_the_resume_after_the_command_ran(tmp_path, data_d
 
 
 def test_module_entry_point_exit_codes(tmp_path):
-    """Run `python -m bookpractice profile resume` as a real process."""
+    """Run `python -m scenework profile resume` as a real process."""
     data_dir = tmp_path / "data"
     cv = tmp_path / "cv.txt"
     cv.write_text("Manager. mail me@x.com")
-    ok = subprocess.run([sys.executable, "-m", "bookpractice", "profile", "resume", str(cv), "--data-dir", str(data_dir)],
+    ok = subprocess.run([sys.executable, "-m", "scenework", "profile", "resume", str(cv), "--data-dir", str(data_dir)],
                         cwd=config.PROJECT_ROOT, capture_output=True, text=True)
     assert ok.returncode == 0 and json.loads(ok.stdout) == {"status": "ok", "chars": len(cv.read_text())} and ok.stderr == ""
-    bad = subprocess.run([sys.executable, "-m", "bookpractice", "profile", "resume", str(tmp_path / "x.pdf"),
+    bad = subprocess.run([sys.executable, "-m", "scenework", "profile", "resume", str(tmp_path / "x.pdf"),
                           "--data-dir", str(data_dir)], cwd=config.PROJECT_ROOT, capture_output=True, text=True)
     assert bad.returncode == 1 and bad.stdout == "" and "Traceback" not in bad.stderr

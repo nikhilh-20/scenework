@@ -2,8 +2,8 @@ import zipfile
 
 import pytest
 
-from bookpractice import config, resume_reader
-from bookpractice.errors import BookError
+from scenework import config, resume_reader
+from scenework.errors import BookError
 from tests.resume_factory import (BREAK, NO_BREAK_HYPHEN, SOFT_HYPHEN, TAB, paragraph, text_run, write_blank_pdf,
                                   write_docx, write_text_pdf)
 
@@ -108,7 +108,7 @@ def test_a_docx_body_over_the_size_limit_is_refused(tmp_path, monkeypatch):
 
 
 def test_the_docx_too_large_refusal_is_in_the_debug_log(tmp_path, data_dir, monkeypatch):
-    from bookpractice import debuglog, storage
+    from scenework import debuglog, storage
     path = write_docx(tmp_path / "cv.docx", paragraph(text_run("x")))
     monkeypatch.setattr(config, "MAX_MEMBER_BYTES", 10)
     debuglog.setup(data_dir)
@@ -227,7 +227,7 @@ def test_the_size_limit_is_ten_megabytes():
 
 
 def test_the_size_refusal_and_the_extension_refusals_are_in_the_debug_log(tmp_path, data_dir, monkeypatch):
-    from bookpractice import debuglog, storage
+    from scenework import debuglog, storage
     debuglog.setup(data_dir)
     big = tmp_path / "cv.txt"
     big.write_bytes(b"x" * 101)

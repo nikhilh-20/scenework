@@ -1,8 +1,8 @@
 import logging
 
-from bookpractice import config, contents_check
-from bookpractice.book_model import Block, TocEntry
-from bookpractice.sections import Chapter, ResolvedEntry
+from scenework import config, contents_check
+from scenework.book_model import Block, TocEntry
+from scenework.sections import Chapter, ResolvedEntry
 
 
 def entry(title, position, problem=None):
@@ -152,7 +152,7 @@ def test_chapter_with_no_text_blocks_fails_title_check():
 
 def test_run_checks_returns_all_five_records_in_order_and_logs_each(caplog):
     ch = chapter(1, "Alpha", ["Alpha", filler(400)])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         results = contents_check.run_checks([entry("Alpha", 0)], [ch])
     assert [r["name"] for r in results] == [
         "toc_targets_exist", "toc_in_reading_order", "at_least_one_chapter",
@@ -163,7 +163,7 @@ def test_run_checks_returns_all_five_records_in_order_and_logs_each(caplog):
 
 
 def test_run_checks_logs_failures_without_raising(caplog):
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         results = contents_check.run_checks([], [])
     assert not results[2]["passed"]
     assert "FAILED" in caplog.text

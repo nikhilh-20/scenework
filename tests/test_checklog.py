@@ -1,6 +1,6 @@
 import json
 
-from bookpractice import checklog, storage
+from scenework import checklog, storage
 
 SLUG = "demo"
 

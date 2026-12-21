@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from bookpractice import config, storage
-from bookpractice.errors import BookError
+from scenework import config, storage
+from scenework.errors import BookError
 
 
 # --- slug -----------------------------------------------------------------------------
@@ -347,7 +347,7 @@ def test_move_file_moves_and_creates_the_folder(tmp_path):
 
 
 def test_move_file_never_overwrites_a_kept_file(tmp_path):
-    from bookpractice.errors import BookError
+    from scenework.errors import BookError
     source, target = tmp_path / "a.txt", tmp_path / "b.txt"
     source.write_text("new")
     target.write_text("kept")

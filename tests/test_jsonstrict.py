@@ -1,7 +1,7 @@
 import pytest
 
-from bookpractice import jsonstrict
-from bookpractice.errors import BookError, SchemaError
+from scenework import jsonstrict
+from scenework.errors import BookError, SchemaError
 
 
 def load(tmp_path, content):

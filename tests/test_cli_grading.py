@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from bookpractice import cli, scene_state, scenes, storage, transcript
+from scenework import cli, scene_state, scenes, storage, transcript
 from tests.book_factory import make_ranked_book, make_split_book, write_raw
 from tests.scene_factory import start_playing_scene
 

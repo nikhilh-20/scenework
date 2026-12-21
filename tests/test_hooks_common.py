@@ -1,7 +1,7 @@
 import io
 import json
 
-from bookpractice.hooks import common
+from scenework.hooks import common
 
 
 def decide_allow(hook_input, data_dir):

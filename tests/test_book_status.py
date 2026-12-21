@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from bookpractice import book_status, cards, ranking, recall, storage
-from bookpractice.errors import BookError
+from scenework import book_status, cards, ranking, recall, storage
+from scenework.errors import BookError
 from tests.book_factory import (PROFILE, QUOTE_CURLY, card, group, make_split_book, write_analyst_reply,
                                 write_cards_file, write_profile, write_ranking_reply, write_raw)
 

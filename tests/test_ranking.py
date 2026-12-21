@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bookpractice import cards, config, ranking, storage
-from bookpractice.errors import BookError, SchemaError
+from scenework import cards, config, ranking, storage
+from scenework.errors import BookError, SchemaError
 from tests.book_factory import (PROFILE, PROFILE_QUOTE_LIFE, QUOTE_ACROSS_LINES, QUOTE_CURLY, card, group,
                                 make_split_book, write_analyst_reply, write_cards_file, write_profile,
                                 write_raw, write_ranking_reply)

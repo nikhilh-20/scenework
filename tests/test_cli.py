@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from bookpractice import cli, config, splitter, storage
+from scenework import cli, config, splitter, storage
 from tests.epub_factory import standard_book
 from tests.pdf_factory import Mark, chapter_page, write_book_pdf
 
@@ -108,14 +108,14 @@ def test_unknown_command_is_a_usage_error(capsys):
 
 
 def test_module_entry_point_exit_codes(epub_path, tmp_path):
-    """Run `python -m bookpractice` as a real process to check exit codes and streams."""
+    """Run `python -m scenework` as a real process to check exit codes and streams."""
     data_dir = tmp_path / "data"
     standard_book(epub_path)
-    ok = subprocess.run([sys.executable, "-m", "bookpractice", "split", str(epub_path), "--data-dir", str(data_dir)],
+    ok = subprocess.run([sys.executable, "-m", "scenework", "split", str(epub_path), "--data-dir", str(data_dir)],
                         cwd=config.PROJECT_ROOT, capture_output=True, text=True)
     assert ok.returncode == 0 and json.loads(ok.stdout)["book"] == "test-book" and ok.stderr == ""
     pdf = tmp_path / "b.pdf"
     pdf.write_bytes(b"%PDF")
-    bad = subprocess.run([sys.executable, "-m", "bookpractice", "split", str(pdf), "--data-dir", str(data_dir)],
+    bad = subprocess.run([sys.executable, "-m", "scenework", "split", str(pdf), "--data-dir", str(data_dir)],
                          cwd=config.PROJECT_ROOT, capture_output=True, text=True)
     assert bad.returncode == 1 and bad.stdout == "" and "Traceback" not in bad.stderr

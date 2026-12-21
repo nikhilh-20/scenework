@@ -107,6 +107,8 @@ Concessions depend on what would move a real person, not on whether the user per
 - When the conversation goes in circles, the other person reacts as the brief's "leaves if" describes: shorter replies, irritation, other work to get to, and in the end they leave.
 - A script counts turns. A `UserPromptSubmit` hook re-injects the brief and turn number on every message so the goal does not depend on the model remembering it.
 - The partner gets the brief only: no answer key and no technique names.
+- During a scene only one Claude Code session is recorded and voiced: the one that started the scene, or the one that last resumed it by running `/practice` (the session id is stored in the active scene file). Other sessions open in the same folder are not recorded, spoken to or cut off by the voice, and after `/clear` the session no longer owns the scene. Running `/practice` in another session moves the scene to that session. The safety guards (the shell guard and the answer-key guard) do not depend on the owner: while a scene is in play they apply to every session in the folder, so that moving the scene never opens the answer key to a session.
+- When voice is on, each partner line is read aloud by an offline text-to-speech voice (Piper, on the CPU); the user can speak with Claude Code's dictation. The speaker is a separate process that gets the text on its standard input only, so model text never reaches a shell or an argument list. Sending the next message stops the voice.
 - A status line shows how full Claude Code's context is, and warns from 65% that replies may get worse in a long conversation.
 
 **Judge (fresh subagent).**
@@ -139,7 +141,7 @@ Concessions depend on what would move a real person, not on whether the user per
 
 ## Known limitation
 
-An LLM partner is helpful by default. Left alone, it doesn't get bored, leave, or have somewhere else to be. The brief's "leaves if" rule and the partner's rules push it to lose patience and leave when the conversation goes nowhere, but it still won't react exactly like a real person. Expect the roleplay to be useful for rehearsing how to use a technique and much weaker at teaching how real people will react. In text the partner cannot truly interrupt; it can only answer part of a message and talk over the rest, so the time pressure of a live interruption is not reproduced. Do not add other behavior-simulation features (for example, a numeric patience or interest score) unless the user asks for them.
+An LLM partner is helpful by default. Left alone, it doesn't get bored, leave, or have somewhere else to be. The brief's "leaves if" rule and the partner's rules push it to lose patience and leave when the conversation goes nowhere, but it still won't react exactly like a real person. Expect the roleplay to be useful for rehearsing how to use a technique and much weaker at teaching how real people will react. In text the partner cannot truly interrupt; it can only answer part of a message and talk over the rest, so the time pressure of a live interruption is not reproduced. With voice on this is unchanged: dictation is push-to-talk, so the partner hears nothing until the user finishes speaking. When the user cuts the voice off by sending a message, the partner does not know how much of its line was heard. Do not add other behavior-simulation features (for example, a numeric patience or interest score) unless the user asks for them.
 
 ## Evaluation
 

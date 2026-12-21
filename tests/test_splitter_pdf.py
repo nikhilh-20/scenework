@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from bookpractice import config, splitter
-from bookpractice.errors import BookError
+from scenework import config, splitter
+from scenework.errors import BookError
 from tests.pdf_factory import MISSING_PAGE, Mark, chapter_page, filler, write_book_pdf
 
 

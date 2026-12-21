@@ -3,8 +3,8 @@ import pathlib
 
 import pytest
 
-from bookpractice import cards, config, storage
-from bookpractice.errors import BookError
+from scenework import cards, config, storage
+from scenework.errors import BookError
 from tests.book_factory import (QUOTE_ACROSS_LINES, QUOTE_CURLY, QUOTE_NOT_IN_BOOK, card, make_split_book,
                                 write_analyst_reply, write_raw)
 
@@ -253,7 +253,7 @@ def test_accepted_then_later_failed_leaves_no_cards_file_and_status_says_so(book
     write_raw(storage.raw_analyst_path(book, SLUG, 2, 1), "not json")
     assert check(book, attempt=1)["status"] == "retry"
     assert not cards_file(book).exists()
-    from bookpractice import book_status
+    from scenework import book_status
     assert [c["cards"] for c in book_status.status(book, SLUG)["chapters"]] == [False, False]
 
 
@@ -479,7 +479,7 @@ def test_every_call_logs_exactly_one_cards_result(book):
 def test_decisions_are_logged_at_debug_level(book, caplog):
     import logging
     write_analyst_reply(book, SLUG, 2, 3, [BAD, GOOD[0]])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         check(book, attempt=3)
     assert "dropping card 'Invented'" in caplog.text
     assert "chapter 2 attempt 3: accepted_with_drops, 1 cards kept" in caplog.text

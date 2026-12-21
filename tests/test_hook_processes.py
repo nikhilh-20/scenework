@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from bookpractice import config
+from scenework import config
 
 SOFT_HOOKS = ["prompt_context", "record_reply", "subagent_stop"]
 GUARDS = ["answer_key_guard", "scene_write_guard", "bash_guard"]
@@ -22,7 +22,7 @@ GUARDS = ["answer_key_guard", "scene_write_guard", "bash_guard"]
 def project(tmp_path_factory):
     """A copy of the package and the prompt templates in a throwaway project folder."""
     root = tmp_path_factory.mktemp("project")
-    shutil.copytree(config.PROJECT_ROOT / "bookpractice", root / "bookpractice",
+    shutil.copytree(config.PROJECT_ROOT / "scenework", root / "scenework",
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(config.TEMPLATES_DIR, root / config.TEMPLATES_DIR.relative_to(config.PROJECT_ROOT))
     return root
@@ -30,7 +30,7 @@ def project(tmp_path_factory):
 
 def run_hook(project, module, stdin):
     """Start the hook module in a process whose working folder is not the project; return the result."""
-    return subprocess.run([sys.executable, "-m", f"bookpractice.hooks.{module}"], input=stdin, text=True,
+    return subprocess.run([sys.executable, "-m", f"scenework.hooks.{module}"], input=stdin, text=True,
                           capture_output=True, cwd=project.parent, env={"PYTHONPATH": str(project)}, timeout=60)
 
 

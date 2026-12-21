@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from bookpractice import config, profile, storage
-from bookpractice.errors import BookError, SchemaError
+from scenework import config, profile, storage
+from scenework.errors import BookError, SchemaError
 from tests.book_factory import PROFILE, write_profile, write_raw
 
 

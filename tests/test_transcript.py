@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bookpractice import storage, transcript
-from bookpractice.errors import BookError
+from scenework import storage, transcript
+from scenework.errors import BookError
 
 SLUG = "demo"
 SCENE = "s20260101-000001-aaaa"

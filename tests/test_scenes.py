@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bookpractice import brief_check, config, history, ranking, scene_state, scenes, storage
-from bookpractice.errors import BookError
+from scenework import brief_check, config, history, ranking, scene_state, scenes, storage
+from scenework.errors import BookError
 from tests.book_factory import (PROFILE_QUOTE_WORK, TECHNIQUES, card_quote, good_brief, group, make_ranked_book,
                                 write_brief, write_cards_file, write_profile, write_ranking_reply)
 
@@ -404,7 +404,7 @@ def test_start_writes_the_active_scene_and_a_transcript_with_the_opening_line(bo
     result = scenes.start_scene(book, scene_id)
     assert json.loads(storage.active_scene_path(book).read_text()) == {
         "scene_id": scene_id, "slug": SLUG, "turn": 0, "status": "playing",
-        "end_reason": None}
+        "end_reason": None, "session_id": None}
     [line] = [json.loads(l) for l in storage.scene_transcript_path(book, SLUG, scene_id).read_text().splitlines()]
     assert (line["speaker"], line["turn"], line["text"]) == ("partner", 0, good_brief(scene_id)["opening_line"])
     assert state_of(book, scene_id)["status"] == "playing"

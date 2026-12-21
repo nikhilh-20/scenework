@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from bookpractice import capture, config, storage
+from scenework import capture, config, storage
 from tests.book_factory import make_split_book
 
 SLUG = "demo"
@@ -74,7 +74,7 @@ def test_a_name_that_is_not_allowed_for_the_agent_is_refused(book, tmp_path, age
 
 
 def test_the_refusal_is_logged_with_its_reason(book, tmp_path):
-    from bookpractice import debuglog
+    from scenework import debuglog
     debuglog.setup(book)
     capture.capture_output(hook(tmp_path, "ranker", task(raw(book, "analyst-02-a1.json"))), book)
     record = checks(book)[-1]
@@ -390,7 +390,7 @@ def test_a_number_in_the_hook_field_is_refused_even_if_the_transcript_has_text(b
 
 
 def test_the_transcript_path_is_checked_before_the_transcript_is_read_for_the_answer(book):
-    from bookpractice import debuglog
+    from scenework import debuglog
     debuglog.setup(book)
     assert capture.capture_output({"agent_type": "ranker", "last_assistant_message": None}, book) is False
     log = (book / "logs" / "debug.log").read_text()
@@ -439,7 +439,7 @@ def test_a_malformed_earlier_assistant_message_refuses_the_capture_but_its_block
 
 
 def test_the_source_is_written_to_the_debug_log(book, tmp_path):
-    from bookpractice import debuglog
+    from scenework import debuglog
     debuglog.setup(book)
     capture.capture_output(null_field_hook(tmp_path, book, [assistant_row("m", text_block(REPLY))]), book)
     assert config.CAPTURE_SOURCE_TRANSCRIPT in (book / "logs" / "debug.log").read_text()
@@ -531,7 +531,7 @@ def test_a_block_of_unknown_shape_in_the_last_message_is_refused_even_with_a_han
 
 
 def test_the_handback_source_is_written_to_the_debug_log(book, tmp_path):
-    from bookpractice import debuglog
+    from scenework import debuglog
     debuglog.setup(book)
     capture.capture_output(null_field_hook(tmp_path, book, [assistant_row("m", handback_block())]), book)
     assert config.CAPTURE_SOURCE_HANDBACK in (book / "logs" / "debug.log").read_text()

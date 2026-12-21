@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from bookpractice import cli, config, storage
-from bookpractice.hooks import common, handlers
+from scenework import cli, config, storage
+from scenework.hooks import common, handlers
 from tests.book_factory import good_brief, make_ranked_book, write_brief
 from tests.test_usage import assistant, write
 

@@ -57,7 +57,7 @@ Keep the virtual environment named `.venv` inside the folder: the hooks run that
 claude
 ```
 
-You don't need to copy anything into your Claude Code skills folder. The `/practice` skill, its subagents and its hooks live in this repo's `.claude/` folder, and Claude Code loads them when you start it here. The first time, Claude Code asks whether you trust the folder: say yes, or the hooks that run the scene and the status line won't start. It will also ask, several times, before running a `.venv/bin/python -m bookpractice` command or writing a file under `data/`. Allow them; for the command, pick the option that stops it asking again.
+You don't need to copy anything into your Claude Code skills folder. The `/practice` skill, its subagents and its hooks live in this repo's `.claude/` folder, and Claude Code loads them when you start it here. The first time, Claude Code asks whether you trust the folder: say yes, or the hooks that run the scene and the status line won't start. It will also ask, several times, before running a `.venv/bin/python -m scenework` command or writing a file under `data/`. Allow them; for the command, pick the option that stops it asking again.
 
 **3. Give it your book.** Make a `books` folder, copy the book into it under a simple name with no spaces (letters, digits, `-` and `_`; git ignores `.epub` and `.pdf` files), and type:
 
@@ -75,7 +75,7 @@ EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), be
 
 **5. Wait while it prepares the book.** One subagent reads each chapter and writes concept cards, a script checks every card's quote against the book, and a ranker picks the techniques that fit your life. This happens once per book and can take several minutes, depending on the book's length. When it's done, it lists the techniques it picked and tells you to type `/clear`, then `/practice`.
 
-**6. Play a scene.** Each `/practice` in a fresh session sets up one scene from your own life and plays the other person. Type your lines as you would say them. There is no turn limit: the scene ends when you reach an agreement, when the other person loses patience and leaves, or when you type `stop`. The status line shows how full Claude Code's context is and warns from 65%, when long conversations can start to get worse.
+**6. Play a scene.** Only the Claude Code window that started the scene (or last resumed it with `/practice`) has its messages recorded and its replies spoken; another window open in the same folder is not recorded, and after `/clear` the window no longer owns the scene. The scene's safety rules (no reading the answer key, no free shell) still apply to every Claude Code window in the folder while a scene is on. Each `/practice` in a fresh session sets up one scene from your own life and plays the other person. Type your lines as you would say them. There is no turn limit: the scene ends when you reach an agreement, when the other person loses patience and leaves, or when you type `stop`. The status line shows how full Claude Code's context is and warns from 65%, when long conversations can start to get worse.
 
 ![A scene in progress: the situation, the other person's opening line, and the first turns](docs/images/step-scene.png)
 
@@ -85,9 +85,21 @@ EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), be
 
 **8. See the better version.** Then it usually shows the same conversation done well, with notes on the lines that matter and, under each better line, what you actually said at that point, like the example at the top of this page. If it can't write one that passes its own check, it says so and skips this step.
 
-**9. Next scene.** Type `/clear`, then `/practice`. The techniques you score lowest on come back sooner. If you close Claude Code in the middle of a scene, `/practice` picks it back up.
+**9. Next scene.** Type `/clear`, then `/practice`. The techniques you score lowest on come back sooner. If you close Claude Code in the middle of a scene, `/practice` in the new window picks it back up. Running `/practice` in another window moves the scene to that window.
 
 The example screenshots are from test runs with an invented profile, shortened to fit. The grade comes from an earlier run of the same scene.
+
+## Voice (optional)
+
+You can talk instead of type, and hear the other person instead of reading.
+
+- **Your side:** use Claude Code's `/voice` dictation (hold Space and speak). Your words are typed for you like any other message.
+- **Their side:** in a terminal, in this folder, run `.venv/bin/python -m scenework voice on`. The first time it downloads a small offline voice (about 60 MB) and checks that the computer has an audio player (`paplay`, `aplay` or `pw-play`; if one is installed but fails, the next is tried). Turn it off with `voice off`; `voice status` shows the setting. Run these in a separate terminal: while a scene is on, Claude Code's own shell tool, in every window in this folder, is blocked from running them. If you turn the voice on in the middle of a scene, the other person's last line may be spoken once.
+- **Headphones:** wear them if you start dictating while the other person is still speaking. Otherwise the microphone picks up their voice.
+
+The voice output works on Linux (it uses `/proc` and one of the audio players above). On other systems `voice on` refuses with the message that no audio player was found.
+
+The voice is made on your own computer's processor, with no internet after the download, so it needs no graphics card. The whole line is made before it plays, so it starts about a second after the reply appears, or a second or two for a long reply. It plays on the computer that runs Claude Code, not on a phone that is connected with Remote Control. The reply is still shown as text, so for listening practice look away from the screen. When you send your next message, the voice stops at once, so you can cut the other person off. They do not know how much of it you heard.
 
 ## Questions
 
@@ -113,7 +125,7 @@ The other person follows a written scene brief with their own goals, a hidden co
 
 ### Is it like a real person?
 
-Not fully. The other person is played by an AI. Each one has written limits on their time and patience, and a written way of arguing. If the conversation goes in circles, a busy person gets short with you and eventually leaves; someone who pushes pushes harder instead. In text they can't really interrupt you: they can only answer the start of your message and talk over the rest. It is still an AI and will not react exactly like a real person. Use it to rehearse a technique until it comes to you in the moment; real conversations will still surprise you.
+Not fully. The other person is played by an AI. Each one has written limits on their time and patience, and a written way of arguing. If the conversation goes in circles, a busy person gets short with you and eventually leaves; someone who pushes pushes harder instead. With the voice on, you can hear them and cut them off by sending your next message, but you speak a whole message before they hear anything, and they do not know how much of their line you heard. They can't really interrupt you: they can only answer the start of your message and talk over the rest. It is still an AI and will not react exactly like a real person. Use it to rehearse a technique until it comes to you in the moment; real conversations will still surprise you.
 
 ### What does it cost?
 

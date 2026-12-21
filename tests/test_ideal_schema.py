@@ -1,6 +1,6 @@
 import pytest
 
-from bookpractice import config, ideal_schema
+from scenework import config, ideal_schema
 
 SCENE = "s20260101-000001-aaaa"
 CARD = "c01-01"

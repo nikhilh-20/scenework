@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from bookpractice import scene_state, storage
-from bookpractice.hooks import scene_write_guard
+from scenework import scene_state, storage
+from scenework.hooks import scene_write_guard
 
 SLUG = "demo"
 SCENE = "s20260101-000001-aaaa"

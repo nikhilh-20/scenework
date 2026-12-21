@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from bookpractice import capture, debuglog, roleplay, scene_state, storage, usage
-from bookpractice.errors import SchemaError
-from bookpractice.hooks import common, handlers, prompt_context, record_reply, subagent_stop, usage_log
+from scenework import capture, debuglog, roleplay, scene_state, storage, usage
+from scenework.errors import SchemaError
+from scenework.hooks import common, handlers, prompt_context, record_reply, subagent_stop, usage_log
 from tests.book_factory import make_ranked_book, make_split_book
 from tests.scene_factory import start_playing_scene
 from tests.test_usage import assistant, write

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from bookpractice import cli, scenes, storage
+from scenework import cli, scenes, storage
 from tests.book_factory import good_brief, make_ranked_book, write_brief
 
 SLUG = "demo"
@@ -99,7 +99,7 @@ def test_abandon_prints_the_scene_and_clears_the_pending_file(book, capsys):
 
 
 def test_abandon_of_a_finished_scene_exits_one(book, capsys):
-    from bookpractice import scene_state
+    from scenework import scene_state
     scene_id = json.loads(run(capsys, "scene", "prepare", SLUG, *arg(book))[1])["scene_id"]
     state = scene_state.load_state(book, SLUG, scene_id)
     state["status"] = "finished"

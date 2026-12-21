@@ -1,7 +1,7 @@
 import pytest
 
-from bookpractice import book_file, epub_reader, pdf_reader
-from bookpractice.errors import BookError
+from scenework import book_file, epub_reader, pdf_reader
+from scenework.errors import BookError
 from tests.epub_factory import standard_book
 
 

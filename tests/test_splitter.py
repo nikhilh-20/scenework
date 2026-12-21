@@ -3,8 +3,8 @@ import logging
 
 import pytest
 
-from bookpractice import config, splitter, storage
-from bookpractice.errors import BookError
+from scenework import config, splitter, storage
+from scenework.errors import BookError
 from tests.epub_factory import Toc, build_epub, chapter_body, standard_book, words, xhtml
 
 
@@ -105,7 +105,7 @@ def test_title_missing_uses_file_stem_for_slug_and_title(tmp_path, data_dir):
 
 def test_debug_log_records_files_written(epub_path, data_dir, caplog):
     standard_book(epub_path)
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         split(epub_path, data_dir)
     assert "wrote file" in caplog.text and "book.json" in caplog.text
 
@@ -240,7 +240,7 @@ def test_not_a_zip_is_reported_as_book_error(epub_path, data_dir):
 def test_failed_checks_are_all_logged_before_raising(epub_path, data_dir, caplog):
     build_epub(epub_path, documents={"d.xhtml": xhtml('<p id="a">Thanks</p>')},
                toc=[Toc("Acknowledgments", "d.xhtml#a")])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"), pytest.raises(BookError):
+    with caplog.at_level(logging.DEBUG, logger="scenework"), pytest.raises(BookError):
         split(epub_path, data_dir)
     for name in ("toc_targets_exist", "toc_in_reading_order", "at_least_one_chapter",
                  "chapter_min_words", "chapter_title_at_start"):

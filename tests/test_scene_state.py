@@ -3,8 +3,8 @@ import re
 
 import pytest
 
-from bookpractice import config, scene_state, storage
-from bookpractice.errors import BookError
+from scenework import config, scene_state, storage
+from scenework.errors import BookError
 
 SLUG = "demo"
 SCENE = "s20260101-000001-aaaa"
@@ -219,7 +219,8 @@ def test_read_active_none_and_strict_keys(data_dir):
     assert scene_state.read_active(data_dir) is None
     scene_state.write_active(data_dir, SCENE, SLUG)
     assert scene_state.read_active(data_dir) == {"scene_id": SCENE, "slug": SLUG, "turn": 0,
-                                                 "status": "playing", "end_reason": None}
+                                                 "status": "playing", "end_reason": None,
+                                                 "session_id": None}
     storage.active_scene_path(data_dir).write_text(json.dumps({"scene_id": SCENE}))
     with pytest.raises(BookError, match="damaged"):
         scene_state.read_active(data_dir)

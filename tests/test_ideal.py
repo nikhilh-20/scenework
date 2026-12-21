@@ -3,8 +3,8 @@ import re
 
 import pytest
 
-from bookpractice import config, history, ideal, scene_state, scenes, storage
-from bookpractice.errors import BookError
+from scenework import config, history, ideal, scene_state, scenes, storage
+from scenework.errors import BookError
 from tests.book_factory import make_ranked_book, write_raw
 from tests.scene_factory import (IDEAL_USER_TEXTS, OPENING_LINE, REAL_USER_LINES, SLUG, graded_scene, ideal_reply,
                                  start_playing_scene, write_ideal_grade, write_ideal_reply)
@@ -115,7 +115,7 @@ def test_check_of_a_scene_without_an_accepted_grade_is_refused(data_dir):
 
 
 def test_check_of_a_scene_graded_as_ungraded_is_refused(data_dir):
-    from bookpractice import grading
+    from scenework import grading
     make_ranked_book(data_dir, SLUG)
     scene_id = start_playing_scene(data_dir, SLUG)
     scenes.end_scene(data_dir, scene_state.read_active(data_dir), "deal")

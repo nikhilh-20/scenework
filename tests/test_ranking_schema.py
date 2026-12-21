@@ -1,7 +1,7 @@
 import pytest
 
-from bookpractice import ranking_schema
-from bookpractice.errors import SchemaError
+from scenework import ranking_schema
+from scenework.errors import SchemaError
 from tests.book_factory import PROFILE, PROFILE_QUOTE_LIFE, PROFILE_QUOTE_WORK, group
 
 IDS = {"c01-01", "c01-02", "c02-01"}

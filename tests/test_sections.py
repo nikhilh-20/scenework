@@ -3,9 +3,9 @@ import logging
 import pytest
 from lxml import etree
 
-from bookpractice import config, epub_reader, sections
-from bookpractice.book_model import Block, Book, TocEntry
-from bookpractice.sections import Chapter, ResolvedEntry, Section
+from scenework import config, epub_reader, sections
+from scenework.book_model import Block, Book, TocEntry
+from scenework.sections import Chapter, ResolvedEntry, Section
 from tests.epub_factory import Toc, build_epub, chapter_body, standard_book, words, xhtml
 
 
@@ -60,7 +60,7 @@ def test_entry_with_missing_anchor_has_problem():
 
 def test_every_toc_entry_and_position_is_logged(caplog):
     book = make_book([("a", False)], [("Title One", "d", None)])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         sections.resolve_toc(book)
     assert "TOC entry 'Title One'" in caplog.text and "position 0" in caplog.text
 
@@ -75,7 +75,7 @@ def test_sections_span_to_next_position_and_last_to_end():
 
 def test_blocks_before_first_section_are_dropped_and_counted(caplog):
     book = make_book([("b", False)] * 10, [])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         result = sections.build_sections(book, [pos("A", 3)])
     assert result[0].start == 3
     assert "3 blocks before the first section are dropped" in caplog.text
@@ -101,7 +101,7 @@ def test_unresolved_entries_are_left_out():
 
 def test_no_located_entries_gives_no_sections(caplog):
     book = make_book([("b", False)] * 6, [])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         assert sections.build_sections(book, []) == []
     assert "6 blocks before the first section are dropped" in caplog.text
 
@@ -221,7 +221,7 @@ def test_chapters_are_numbered_in_order_and_skipped_are_recorded():
 
 def test_chapter_gets_key_lessons_split_and_word_count_excludes_them(caplog):
     book = make_book([("one two three", False), ("KEY LESSONS", True), ("four five", False)], [])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         chapters, _ = sections.build_chapters(book, [Section("One", None, 0, 3)])
     assert chapters[0].word_count == 3
     assert [b.text for b in chapters[0].key_lesson_blocks] == ["KEY LESSONS", "four five"]
@@ -240,7 +240,7 @@ def test_no_sections_gives_no_chapters():
 
 def test_skipped_section_is_logged(caplog):
     book = make_book([("x", False)], [])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         sections.build_chapters(book, [Section("Index", None, 0, 1)])
     assert "skipped section 'Index'" in caplog.text
 

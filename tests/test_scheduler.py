@@ -1,6 +1,6 @@
 import pytest
 
-from bookpractice import scheduler
+from scenework import scheduler
 
 ACTIVE = ["a", "b", "c", "d"]
 

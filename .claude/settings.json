@@ -1,7 +1,7 @@
 {
   "statusLine": {
     "type": "command",
-    "command": "d=\"${CLAUDE_PROJECT_DIR:-$PWD}\"; PYTHONPATH=\"$d\" \"$d\"/.venv/bin/python -m bookpractice.hooks.context_status"
+    "command": "d=\"${CLAUDE_PROJECT_DIR:-$PWD}\"; PYTHONPATH=\"$d\" \"$d\"/.venv/bin/python -m scenework.hooks.context_status"
   },
   "hooks": {
     "UserPromptSubmit": [
@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m bookpractice.hooks.prompt_context"
+            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m scenework.hooks.prompt_context"
           }
         ]
       }
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m bookpractice.hooks.record_reply"
+            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m scenework.hooks.record_reply"
           }
         ]
       }
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m bookpractice.hooks.subagent_stop"
+            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m scenework.hooks.subagent_stop"
           }
         ]
       }
@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m bookpractice.hooks.answer_key_guard",
+            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m scenework.hooks.answer_key_guard",
             "onFailure": "block"
           }
         ]
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m bookpractice.hooks.scene_write_guard",
+            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m scenework.hooks.scene_write_guard",
             "onFailure": "block"
           }
         ]
@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m bookpractice.hooks.bash_guard",
+            "command": "PYTHONPATH=\"$CLAUDE_PROJECT_DIR\" \"$CLAUDE_PROJECT_DIR\"/.venv/bin/python -m scenework.hooks.bash_guard",
             "onFailure": "block"
           }
         ]

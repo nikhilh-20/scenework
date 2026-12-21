@@ -1,7 +1,7 @@
 import pytest
 
-from bookpractice import config, templates
-from bookpractice.errors import BookError
+from scenework import config, templates
+from scenework.errors import BookError
 
 
 def test_placeholders_are_filled(tmp_path):

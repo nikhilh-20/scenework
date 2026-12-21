@@ -1,6 +1,6 @@
 import logging
 
-from bookpractice import config, debuglog, storage
+from scenework import config, debuglog, storage
 
 
 def file_handlers():
@@ -9,7 +9,7 @@ def file_handlers():
 
 def test_setup_creates_log_file_and_writes_debug_records(data_dir):
     debuglog.setup(data_dir)
-    logging.getLogger("bookpractice.something").debug("hello debug")
+    logging.getLogger("scenework.something").debug("hello debug")
     for handler in file_handlers():
         handler.flush()
     assert "hello debug" in storage.log_path(data_dir).read_text()
@@ -19,7 +19,7 @@ def test_setup_twice_adds_one_handler_and_does_not_duplicate_lines(data_dir):
     debuglog.setup(data_dir)
     debuglog.setup(data_dir)
     assert len(file_handlers()) == 1
-    logging.getLogger("bookpractice.x").debug("only-once-marker")
+    logging.getLogger("scenework.x").debug("only-once-marker")
     assert storage.log_path(data_dir).read_text().count("only-once-marker") == 1
 
 
@@ -27,7 +27,7 @@ def test_setup_for_another_folder_moves_the_handler(tmp_path):
     debuglog.setup(tmp_path / "one")
     debuglog.setup(tmp_path / "two")
     assert len(file_handlers()) == 1
-    logging.getLogger("bookpractice.x").debug("moved-marker")
+    logging.getLogger("scenework.x").debug("moved-marker")
     assert "moved-marker" not in storage.log_path(tmp_path / "one").read_text()
     assert "moved-marker" in storage.log_path(tmp_path / "two").read_text()
 

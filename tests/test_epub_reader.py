@@ -4,9 +4,9 @@ import zipfile
 import pytest
 from lxml import etree
 
-from bookpractice import config, epub_reader
-from bookpractice.book_model import Block
-from bookpractice.errors import BookError
+from scenework import config, epub_reader
+from scenework.book_model import Block
+from scenework.errors import BookError
 from tests.epub_factory import Toc, build_epub, chapter_body, standard_book, words, xhtml
 
 
@@ -264,7 +264,7 @@ def test_unknown_entity_in_ncx_raises_book_error(epub_path):
 
 def test_xml_parser_used_for_well_formed_page(epub_path, caplog):
     single_doc_book(epub_path, "<p>hello</p>")
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         read(epub_path)
     assert "parsed OEBPS/d.xhtml with the XML parser" in caplog.text
 
@@ -272,7 +272,7 @@ def test_xml_parser_used_for_well_formed_page(epub_path, caplog):
 def test_html_fallback_for_page_that_is_not_xml(epub_path, caplog):
     page = "<html><body><p>caf&eacute; &nbsp;au lait<br>second line</body></html>"
     build_epub(epub_path, documents={"d.xhtml": page}, toc=[Toc("Start", "d.xhtml")])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         book = read(epub_path)
     assert "falling back to the HTML parser" in caplog.text
     assert "parsed OEBPS/d.xhtml with the HTML parser" in caplog.text
@@ -551,7 +551,7 @@ def test_anchor_on_empty_dropped_block_maps_to_next_block():
 
 
 def test_duplicate_ids_keep_the_first(caplog):
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         anchors = anchors_of('<p id="x">a</p><p id="x">b</p>')
     assert anchors["x"] == 0
     assert "duplicate id 'x' ignored" in caplog.text
@@ -688,7 +688,7 @@ def test_uncaptured_count_is_logged_per_document(epub_path, caplog):
     build_epub(epub_path,
                documents={"a.xhtml": xhtml("<p>one</p>"), "b.xhtml": xhtml("<div><span>text</span></div>")},
                toc=[Toc("S", "a.xhtml")])
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         read(epub_path)
     assert "document OEBPS/a.xhtml: 1 blocks, 0 ids, starts at block 0, 0 non-space characters" in caplog.text
     assert "document OEBPS/b.xhtml: 1 blocks, 0 ids, starts at block 1, 0 non-space characters" in caplog.text

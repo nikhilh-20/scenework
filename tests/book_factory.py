@@ -1,7 +1,7 @@
 """Builds a split book on disk (book.json and chapter files) without needing an EPUB."""
 import json
 
-from bookpractice import config, storage
+from scenework import config, storage
 
 # A chapter with curly quotes, an em dash, and a sentence that runs across two lines.
 CHAPTER_LINES = [
@@ -130,7 +130,7 @@ def write_full_cards(data_dir, slug):
 
 def make_ranked_book(data_dir, slug="demo"):
     """A split book with a valid profile, full cards and a current ranking. Active order: c01-01, c01-02, c02-01."""
-    from bookpractice import ranking
+    from scenework import ranking
     make_split_book(data_dir, slug)
     write_profile(data_dir)
     write_full_cards(data_dir, slug)

@@ -1,6 +1,6 @@
 import pytest
 
-from bookpractice import brief_schema
+from scenework import brief_schema
 from tests.book_factory import PROFILE, PROFILE_QUOTE_LIFE, PROFILE_QUOTE_WORK, good_brief
 
 SCENE = "s20260101-000001-aaaa"

@@ -2,8 +2,8 @@ import copy
 
 import pytest
 
-from bookpractice import card_schema, config
-from bookpractice.errors import SchemaError
+from scenework import card_schema, config
+from scenework.errors import SchemaError
 from tests.book_factory import card
 
 

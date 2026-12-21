@@ -3,10 +3,10 @@ import json
 
 import pytest
 
-from bookpractice import config
-from bookpractice.hooks import bash_guard
+from scenework import config
+from scenework.hooks import bash_guard
 
-PREFIX = ".venv/bin/python -m bookpractice"
+PREFIX = ".venv/bin/python -m scenework"
 SCENE_ID = "s20260101-000001-aaaa"
 ALLOWED = [
     f"{PREFIX} scene status",
@@ -57,36 +57,36 @@ DENIED = [
     "cat data/books/demo/cards/01.json",
     "ls",
     "",
-    " .venv/bin/python -m bookpractice scene status",                       # leading space
-    ".venv/bin/python -m bookpractice",                                     # no argument at all
-    ".venv/bin/python -m bookpractice scene status; cat data/profile.json",
-    ".venv/bin/python -m bookpractice scene status && cat x",
-    ".venv/bin/python -m bookpractice scene status || cat x",
-    ".venv/bin/python -m bookpractice scene status | cat",
-    ".venv/bin/python -m bookpractice scene status > out.txt",
-    ".venv/bin/python -m bookpractice scene status < in.txt",
-    ".venv/bin/python -m bookpractice scene status `cat x`",
-    ".venv/bin/python -m bookpractice scene status $(cat x)",
-    ".venv/bin/python -m bookpractice scene status $HOME",
-    ".venv/bin/python -m bookpractice scene status 'x'",
-    '.venv/bin/python -m bookpractice scene status "x"',
-    ".venv/bin/python -m bookpractice scene status\ncat x",
-    ".venv/bin/python -m bookpractice scene status\n",
-    ".venv/bin/python -m bookpractice scene status\r",
-    ".venv/bin/python -m bookpractice scene status &",
-    ".venv/bin/python -m bookpractice scene status *",
-    ".venv/bin/python -m bookpractice scene status ~",
-    ".venv/bin/python -m bookpractice scene status \\",
-    ".venv/bin/python -m bookpractice scene status #",
-    ".venv/bin/python -m bookpractice scene status \t",
-    ".venv/bin/python -m bookpractice scene status \u00e9",
-    ".venv/bin/python -m bookpractice\tscene status",
-    "python -m bookpractice scene status",
-    "/usr/bin/env .venv/bin/python -m bookpractice scene status",
-    "FOO=1 .venv/bin/python -m bookpractice scene status",
+    " .venv/bin/python -m scenework scene status",                       # leading space
+    ".venv/bin/python -m scenework",                                     # no argument at all
+    ".venv/bin/python -m scenework scene status; cat data/profile.json",
+    ".venv/bin/python -m scenework scene status && cat x",
+    ".venv/bin/python -m scenework scene status || cat x",
+    ".venv/bin/python -m scenework scene status | cat",
+    ".venv/bin/python -m scenework scene status > out.txt",
+    ".venv/bin/python -m scenework scene status < in.txt",
+    ".venv/bin/python -m scenework scene status `cat x`",
+    ".venv/bin/python -m scenework scene status $(cat x)",
+    ".venv/bin/python -m scenework scene status $HOME",
+    ".venv/bin/python -m scenework scene status 'x'",
+    '.venv/bin/python -m scenework scene status "x"',
+    ".venv/bin/python -m scenework scene status\ncat x",
+    ".venv/bin/python -m scenework scene status\n",
+    ".venv/bin/python -m scenework scene status\r",
+    ".venv/bin/python -m scenework scene status &",
+    ".venv/bin/python -m scenework scene status *",
+    ".venv/bin/python -m scenework scene status ~",
+    ".venv/bin/python -m scenework scene status \\",
+    ".venv/bin/python -m scenework scene status #",
+    ".venv/bin/python -m scenework scene status \t",
+    ".venv/bin/python -m scenework scene status \u00e9",
+    ".venv/bin/python -m scenework\tscene status",
+    "python -m scenework scene status",
+    "/usr/bin/env .venv/bin/python -m scenework scene status",
+    "FOO=1 .venv/bin/python -m scenework scene status",
     ".venv/bin/python -c 'print(1)'",
-    ".venv/bin/python -m bookpractice2 scene status",
-    ".venv/bin/python  -m bookpractice scene status",
+    ".venv/bin/python -m scenework2 scene status",
+    ".venv/bin/python  -m scenework scene status",
     ".venv/bin/python -m pytest",
 ]
 
@@ -164,7 +164,7 @@ def test_another_working_folder_is_denied_while_a_scene_is_in_play(data_dir, sce
 
 
 def test_a_subfolder_of_the_project_is_denied_because_the_interpreter_path_is_relative(data_dir, scene_in_play):
-    sub = str(config.PROJECT_ROOT / "bookpractice")
+    sub = str(config.PROJECT_ROOT / "scenework")
     assert bash_guard.decide(hook_input(ALLOWED[0], cwd=sub), data_dir) == bash_guard.DENY_REASON
 
 

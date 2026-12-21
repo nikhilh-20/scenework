@@ -1,6 +1,6 @@
 import pytest
 
-from bookpractice import textmatch
+from scenework import textmatch
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -43,7 +43,7 @@ def test_spaced_hyphen_matches_em_dash_without_spaces():
 
 def test_failed_match_is_logged(caplog):
     import logging
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         assert not textmatch.contains_passage("some text", "other words")
         assert not textmatch.contains_passage("some text", " ")
     assert "passage not found in text: 'other words'" in caplog.text

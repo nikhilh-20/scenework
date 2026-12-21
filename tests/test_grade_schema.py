@@ -1,6 +1,6 @@
 import pytest
 
-from bookpractice import grade_schema
+from scenework import grade_schema
 
 SCENE, CARD = "s20260101-000001-aaaa", "c01-01"
 USER = ["I hear that the date slipped. It sounds like Dana is under pressure from her client.",

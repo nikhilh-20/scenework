@@ -1,7 +1,7 @@
 """Builds scenes in the states the roleplay and grading tests need, and test versions of the prompt templates."""
 import json
 
-from bookpractice import brief_check, config, scenes, storage
+from scenework import brief_check, config, scenes, storage
 from tests.book_factory import good_brief, write_brief
 
 SLUG = "demo"
@@ -57,7 +57,7 @@ def card_id_of(data_dir, scene_id, slug=SLUG):
 
 def graded_scene(data_dir, slug=SLUG, user_lines=REAL_USER_LINES):
     """A finished scene with an accepted grade. The user said user_lines; the partner answered each. Returns the scene id."""
-    from bookpractice import grading, scene_state, transcript
+    from scenework import grading, scene_state, transcript
     from tests.book_factory import write_raw
     scene_id = start_playing_scene(data_dir, slug)
     for number, text in enumerate(user_lines, start=1):

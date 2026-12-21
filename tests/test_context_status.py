@@ -7,8 +7,8 @@ import subprocess
 
 import pytest
 
-from bookpractice import config, debuglog
-from bookpractice.hooks import context_status
+from scenework import config, debuglog
+from scenework.hooks import context_status
 
 WARNING = f"Context {{}}%: {config.CONTEXT_WARNING_TEXT}"
 
@@ -92,7 +92,7 @@ def test_run_with_a_bad_input_prints_nothing_exits_one_and_logs_it(data_dir, tex
 
 
 def storage_log(data_dir):
-    from bookpractice import storage
+    from scenework import storage
     return storage.log_path(data_dir).read_text(encoding="utf-8")
 
 
@@ -114,7 +114,7 @@ def test_settings_run_the_status_line_with_the_module():
     line = settings["statusLine"]
     assert line["type"] == "command"
     assert line["command"] == ('d="${CLAUDE_PROJECT_DIR:-$PWD}"; PYTHONPATH="$d" "$d"/.venv/bin/python '
-                               '-m bookpractice.hooks.context_status')
+                               '-m scenework.hooks.context_status')
     assert "hooks" in settings
 
 

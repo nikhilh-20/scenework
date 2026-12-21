@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from bookpractice import history, storage
-from bookpractice.errors import BookError
+from scenework import history, storage
+from scenework.errors import BookError
 
 SLUG = "demo"
 S1, S2, S3 = "s20260101-000001-aaaa", "s20260101-000002-bbbb", "s20260101-000003-cccc"

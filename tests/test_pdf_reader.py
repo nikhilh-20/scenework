@@ -2,8 +2,8 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import DependencyError
 
-from bookpractice import config, pdf_reader
-from bookpractice.errors import BookError
+from scenework import config, pdf_reader
+from scenework.errors import BookError
 from tests.pdf_factory import MISSING_PAGE, Mark, chapter_page, write_book_pdf
 
 
@@ -389,14 +389,14 @@ def test_a_title_on_the_bookmarks_own_page_inside_a_longer_heading_is_still_foun
 
 def test_a_heading_on_a_later_page_is_logged(caplog):
     import logging
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         build([["Intro", ""], ["Chapter Two", "", "body"]], [("Chapter Two", 0)])
     assert "points to page 1 but its heading is on page 2" in caplog.text
 
 
 def test_the_first_block_of_the_bookmark_page_is_used_when_no_page_in_range_matches(caplog):
     import logging
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         book = build([["first words", "", "other"], ["more", ""]], [("Missing Title", 0)])
     assert book.anchors == {(DOC, "0"): 0}
     assert "no heading found on pages 1 to 2" in caplog.text
@@ -560,6 +560,6 @@ def test_a_missing_file_is_a_plain_error(tmp_path):
 
 def test_the_reader_logs_what_it_decides(tmp_path, caplog):
     import logging
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         read(normal_book(tmp_path / "b.pdf"))
     assert "PDF book built: 3 pages" in caplog.text and "-> block" in caplog.text

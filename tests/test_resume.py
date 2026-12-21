@@ -1,7 +1,7 @@
 import pytest
 
-from bookpractice import config, resume, storage
-from bookpractice.errors import BookError
+from scenework import config, resume, storage
+from scenework.errors import BookError
 from tests.resume_factory import paragraph, text_run, write_blank_pdf, write_docx, write_text_pdf
 
 
@@ -107,7 +107,7 @@ def test_a_failed_import_keeps_the_earlier_resume(tmp_path, data_dir):
 
 
 def test_the_debug_log_holds_no_resume_text(tmp_path, data_dir):
-    from bookpractice import debuglog
+    from scenework import debuglog
     debuglog.setup(data_dir)
     path = tmp_path / "cv.txt"
     path.write_text("Distinctive employer Zorbax Corp\nreach me at hidden.person@example.com")

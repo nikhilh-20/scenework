@@ -1,8 +1,8 @@
 import pytest
 from pypdf.errors import DependencyError, PdfReadError
 
-from bookpractice import pdf_guard
-from bookpractice.errors import BookError
+from scenework import pdf_guard
+from scenework.errors import BookError
 
 
 def run(error):
@@ -31,7 +31,7 @@ def test_a_book_error_inside_the_block_is_kept_as_it_is():
 
 def test_the_original_error_is_kept_as_the_cause_and_logged(caplog):
     import logging
-    with caplog.at_level(logging.DEBUG, logger="bookpractice"):
+    with caplog.at_level(logging.DEBUG, logger="scenework"):
         with pytest.raises(BookError) as caught:
             run(ValueError("the detail"))
     assert isinstance(caught.value.__cause__, ValueError)

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from bookpractice import cli
+from scenework import cli
 from tests.book_factory import make_ranked_book
 from tests.scene_factory import REAL_USER_LINES, SLUG, graded_scene, start_playing_scene, write_ideal_grade, write_ideal_reply
 

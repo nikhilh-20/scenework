@@ -1,3 +1,4 @@
 lxml>=4.8
+piper-tts>=1.9
 pypdf>=5
 pytest>=7
