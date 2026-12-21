@@ -1,11 +1,13 @@
-"""A short progress report for one book: how many techniques were practised, at which level, and how many are weak.
+"""A short progress report across every ready book: how many techniques were practised, at which level, and how many are weak.
 
-Everything is worked out from the effective grades (history.py) and the practice pool of the
+Everything is worked out from the effective grades (history.py) and the practice pool of each book's
 ranking. Nothing is written. The report names a technique, so it refuses to run while a scene is in play.
+A book that is not ready for practice (book_status.ready_books) is left out and named in "not_ready".
 """
 import logging
 
-from scenework import config, difficulty, grading, history, ranking, scenes, storage
+from scenework import book_status, config, difficulty, grading, history, practice_pool, ranking
+from scenework.errors import BookError
 
 logger = logging.getLogger(__name__)
 
@@ -40,22 +42,51 @@ def _last_scene(grades, techniques):
             "level_next": difficulty.card_level(grades, newest["card_id"])}
 
 
-def book_progress(data_dir, slug):
-    """The progress report of the book: card counts, the levels, the weak cards and the newest graded scene.
-
-    "cards" is the size of the practice pool. "practised" counts the pool cards that have an
-    effective grade. "levels" and "weak" count over the practised cards only. "last" is null
-    when nothing is graded. Refused while a scene is in play, and when the ranking is missing or out of
-    date (the technique names come from the cards files, which a stale ranking may no longer match).
-    """
-    grading.require_no_scene(data_dir)
-    storage.read_book_manifest(data_dir, slug)
-    ranking.require_current(data_dir, slug)
-    pool = scenes.practice_card_ids(data_dir, slug)
+def _book_figures(data_dir, slug):
+    """The figures of one book: pool size, practised count, level counts, weak count, its newest graded
+    scene ("last") and the time of that grade ("last_time", None without one). The ranking must be current
+    (the technique names come from the cards files, which a stale ranking may no longer match)."""
+    pool = practice_pool.practice_card_ids(data_dir, slug)
     grades = _grades_in_pool(data_dir, slug, pool)
     practised_ids = {grade["card_id"] for grade in grades}
-    report = {"cards": len(pool), "practised": len(practised_ids),
-              "levels": _level_counts(grades, practised_ids), "weak": _weak_count(grades, practised_ids),
-              "last": _last_scene(grades, ranking.card_techniques(data_dir, slug))}
-    logger.debug("progress of %s: %s", slug, report)
+    return {"cards": len(pool), "practised": len(practised_ids),
+            "levels": _level_counts(grades, practised_ids), "weak": _weak_count(grades, practised_ids),
+            "last": _last_scene(grades, ranking.card_techniques(data_dir, slug)),
+            "last_time": grades[-1]["time"] if grades else None}
+
+
+def _newest_last(figures):
+    """The "last" of the book whose newest grade is the latest in time (None when no book has a grade).
+
+    Books with the same time keep the order of the list, and the later book wins."""
+    graded = [book for book in figures if book["last"] is not None]
+    if not graded:
+        return None
+    return sorted(graded, key=lambda book: book["last_time"])[-1]["last"]
+
+
+def _combine(figures, not_ready):
+    """The report of all books together: counts are summed, "last" is the newest graded scene of any book."""
+    levels = {level: sum(book["levels"][level] for book in figures) for level in config.DIFFICULTY_LEVELS}
+    return {"cards": sum(book["cards"] for book in figures),
+            "practised": sum(book["practised"] for book in figures), "levels": levels,
+            "weak": sum(book["weak"] for book in figures), "last": _newest_last(figures),
+            "not_ready": not_ready}
+
+
+def practice_progress(data_dir):
+    """The progress report of every ready book together: card counts, the levels, the weak cards, the
+    newest graded scene and the books that are not ready.
+
+    "cards" is the size of the practice pools. "practised" counts the pool cards that have an
+    effective grade. "levels" and "weak" count over the practised cards only. "last" is null
+    when nothing is graded. Refused while a scene is in play, and when no book is ready.
+    """
+    grading.require_no_scene(data_dir)
+    readiness = book_status.ready_books(data_dir)
+    if not readiness["ready"]:
+        raise BookError(config.NO_BOOK_READY_MESSAGE)
+    figures = [_book_figures(data_dir, slug) for slug in readiness["ready"]]
+    report = _combine(figures, readiness["not_ready"])
+    logger.debug("progress of %s: %s", readiness["ready"], report)
     return report

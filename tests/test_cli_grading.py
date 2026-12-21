@@ -105,17 +105,17 @@ def test_practice_summary_is_refused_in_a_scene_with_exit_one(data_dir, capsys):
 
 def test_progress_prints_one_json_line(data_dir, capsys):
     make_ranked_book(data_dir, SLUG)
-    code, out, err = run(capsys, data_dir, "progress", SLUG)
+    code, out, err = run(capsys, data_dir, "progress")
     assert code == 0 and err == "" and out.count("\n") == 1
     assert json.loads(out) == {"cards": 3, "practised": 0, "levels": {"easy": 0, "firm": 0, "hard": 0},
-                               "weak": 0, "last": None}
+                               "weak": 0, "last": None, "not_ready": []}
 
 
 def test_progress_after_a_graded_scene_names_the_technique_and_the_next_level(data_dir, capsys):
     make_ranked_book(data_dir, SLUG)
     history.append_record(data_dir, SLUG, "grade", {"scene_id": "s20260101-000001-aaaa", "card_id": "c01-01",
                                                     "setting": "work", "score": 3})
-    result = json.loads(run(capsys, data_dir, "progress", SLUG)[1])
+    result = json.loads(run(capsys, data_dir, "progress")[1])
     assert result["practised"] == 1 and result["last"] == {
         "technique": "Mirroring (echo)", "score": 3, "level_next": "firm"}
 
@@ -123,18 +123,18 @@ def test_progress_after_a_graded_scene_names_the_technique_and_the_next_level(da
 def test_progress_is_refused_in_a_scene_with_exit_one(data_dir, capsys):
     make_ranked_book(data_dir, SLUG)
     start_playing_scene(data_dir, SLUG)
-    code, out, err = run(capsys, data_dir, "progress", SLUG)
+    code, out, err = run(capsys, data_dir, "progress")
     assert code == 1 and out == "" and err.startswith("Could not show the progress: Not available during a practice scene")
 
 
-def test_progress_of_an_unknown_book_exits_one(data_dir, capsys):
-    code, out, err = run(capsys, data_dir, "progress", SLUG)
+def test_progress_with_no_ready_book_exits_one(data_dir, capsys):
+    code, out, err = run(capsys, data_dir, "progress")
     assert code == 1 and out == "" and err.startswith("Could not show the progress: ")
 
 
-def test_progress_needs_a_book_name():
+def test_progress_takes_no_book_name():
     with pytest.raises(SystemExit) as exit_info:
-        cli.main(["progress"])
+        cli.main(["progress", SLUG])
     assert exit_info.value.code == 2
 
 

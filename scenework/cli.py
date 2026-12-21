@@ -11,7 +11,7 @@
     python -m scenework book status <slug> [--data-dir DIR]
     python -m scenework focus reset <slug> [--data-dir DIR]
     python -m scenework focus check <slug> <attempt> [--data-dir DIR]
-    python -m scenework scene prepare <slug> [--focused] [--data-dir DIR]
+    python -m scenework scene prepare [--focused] [--data-dir DIR]
     python -m scenework scene check-brief <scene_id> [--data-dir DIR]
     python -m scenework scene start <scene_id> [--data-dir DIR]
     python -m scenework scene status [--data-dir DIR]
@@ -23,7 +23,7 @@
     python -m scenework scene overrule <scene_id> <score> [--data-dir DIR]
     python -m scenework scene undo <scene_id> [--data-dir DIR]
     python -m scenework practice summary <slug> [--data-dir DIR]
-    python -m scenework progress <slug> [--data-dir DIR]
+    python -m scenework progress [--data-dir DIR]
     python -m scenework book list [--data-dir DIR]
     python -m scenework voice on [--data-dir DIR]
     python -m scenework voice off [--data-dir DIR]
@@ -118,8 +118,9 @@ def _run_book_status(args, data_dir):
 
 
 def _run_scene_prepare(args, data_dir):
-    """Pick the next card and setting and write the answer key; with --focused, only among the focus cards."""
-    return scenes.prepare_scene(data_dir, args.slug, focused=args.focused)
+    """Pick the next card and setting across the ready books and write the answer key; with --focused,
+    only among the focus cards."""
+    return scenes.prepare_scene(data_dir, focused=args.focused)
 
 
 def _run_scene_check_brief(args, data_dir):
@@ -173,8 +174,8 @@ def _run_practice_summary(args, data_dir):
 
 
 def _run_progress(args, data_dir):
-    """Show how many techniques were practised, at which level, and how many are weak."""
-    return progress.book_progress(data_dir, args.slug)
+    """Show how many techniques were practised across the ready books, at which level, and how many are weak."""
+    return progress.practice_progress(data_dir)
 
 
 def _run_book_list(args, data_dir):
@@ -288,7 +289,8 @@ GROUPED_COMMANDS = {
     ],
     "practice": [("summary", "show how practice has gone for each card", [("slug", str)])],
     "scene": [
-        ("prepare", "pick the next card and write the scene's answer key", [("slug", str)], ["--focused"]),
+        ("prepare", "pick the next card across the ready books and write the scene's answer key", [],
+         ["--focused"]),
         ("check-brief", "check the scenario writer's brief", [("scene_id", _scene_id_argument)]),
         ("start", "start a ready scene and show its brief", [("scene_id", _scene_id_argument)]),
         ("status", "show the active scene", []),
@@ -315,7 +317,7 @@ def _build_parser():
     parser = argparse.ArgumentParser(prog="scenework")
     groups = parser.add_subparsers(dest="group", required=True)
     _add_command(groups, "split", "split", "split an EPUB or a PDF into chapter files", [("book_path", str)])
-    _add_command(groups, "progress", "progress", "show how practice is going for a book", [("slug", str)])
+    _add_command(groups, "progress", "progress", "show how practice is going across the ready books", [])
     for group, commands in GROUPED_COMMANDS.items():
         group_parser = groups.add_parser(group)
         default_action = DEFAULT_ACTIONS.get(group)

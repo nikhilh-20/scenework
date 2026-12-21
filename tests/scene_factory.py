@@ -23,8 +23,13 @@ def write_templates(folder):
 
 
 def prepare_ready_scene(data_dir, slug=SLUG):
-    """Prepare a scene and give it a brief that passes the check. Returns the scene id."""
-    scene_id = scenes.prepare_scene(data_dir, slug)["scene_id"]
+    """Prepare a scene and give it a brief that passes the check. Returns the scene id.
+
+    prepare picks the book itself; slug is the book the test expects the scene to be in.
+    """
+    prepared = scenes.prepare_scene(data_dir)
+    assert prepared["book"] == slug
+    scene_id = prepared["scene_id"]
     write_brief(data_dir, slug, scene_id, good_brief(scene_id))
     assert brief_check.check_brief(data_dir, scene_id) == {"status": "ok"}
     return scene_id

@@ -1,4 +1,9 @@
-"""Chooses which card to practise next and in which setting. Pure functions: no files are read."""
+"""Chooses which card to practise next and in which setting. Pure functions: no files are read.
+
+A card id is any hashable value that the caller uses the same way in the pool, the grades and the
+practised scenes. Practice across several books names a card by the pair (slug, card_id), because
+card ids repeat from book to book; this module only compares ids and never looks inside them.
+"""
 import logging
 
 from scenework import config
@@ -62,6 +67,9 @@ def _candidate_order(pool_ids, grades):
 def pick_card(pool_ids_in_rank_order, grades, last_card_id):
     """The id of the card to practise next, from the pool (card ids, best first).
 
+    `grades` lists the graded scenes of every book in the pool, oldest first, so the gap that
+    keeps a weak card from repeating at once counts graded scenes of all books.
+
     The order is: weak cards that are due (lowest mean of the last
     RECENT_GRADES scores first), then cards with no grade (rank order), then
     every other card (practised longest ago first). See _candidate_order.
@@ -89,7 +97,8 @@ def pick_setting(card_id, practised):
     It is the setting this card has been practised in the fewest times. If
     settings tie, the one that the most recent scene (of any card) did not use
     wins. If that still leaves a tie, or no scene exists yet, the first of
-    config.SETTINGS wins. `practised` lists every scene, oldest first.
+    config.SETTINGS wins. `practised` lists every scene (of every book, when practice spans
+    several books), oldest first.
     """
     counts = _setting_counts(card_id, practised)
     fewest = min(counts.values())

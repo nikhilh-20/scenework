@@ -46,3 +46,36 @@ def list_books(data_dir):
              for folder in folders if (folder / config.BOOK_JSON_NAME).is_file()]
     logger.debug("%d split books", len(books))
     return {"books": books}
+
+
+def _not_ready_reason(data_dir, slug, profile_ok):
+    """Why the book cannot be practised now, or None when it is ready.
+
+    A book is ready when it is split (list_books only lists split books), the profile is valid and
+    its ranking is current. A chapter without cards (for example one whose analyst failed on every
+    attempt) does not matter here: the skill ranks a book only after every chapter was tried. A damaged
+    ranking file is not "not ready": ranking_state raises a BookError.
+    """
+    if not profile_ok:
+        return config.NOT_READY_NO_PROFILE
+    state = ranking.ranking_state(data_dir, slug)
+    if state != config.RANKING_STATUS_CURRENT:
+        return config.NOT_READY_RANKING.format(state=state)
+    return None
+
+
+def ready_books(data_dir):
+    """The slugs of the books that are ready for practice and of those that are not, both in `book list` order.
+
+    The reason a book is not ready is written to the debug log.
+    """
+    profile_ok = profile.is_valid(data_dir)
+    ready, not_ready = [], []
+    for book in list_books(data_dir)["books"]:
+        reason = _not_ready_reason(data_dir, book["slug"], profile_ok)
+        if reason is None:
+            ready.append(book["slug"])
+        else:
+            logger.debug("book %s is not ready for practice: %s", book["slug"], reason)
+            not_ready.append(book["slug"])
+    return {"ready": ready, "not_ready": not_ready}

@@ -10,7 +10,7 @@ a scene is in play.
 import logging
 import statistics
 
-from scenework import (checklog, config, grade_schema, history, jsonstrict, ranking, scene_state, scenes,
+from scenework import (checklog, config, grade_schema, history, jsonstrict, practice_pool, ranking, scene_state,
                        storage, transcript)
 from scenework.errors import BookError, SchemaError
 
@@ -174,5 +174,5 @@ def practice_summary(data_dir, slug):
     for grade in history.effective_grades(data_dir, slug):
         scores.setdefault(grade["card_id"], []).append(grade["score"])
     cards = [_card_summary(card_id, techniques[card_id], scores.get(card_id, []))
-             for card_id in scenes.practice_card_ids(data_dir, slug)]
+             for card_id in practice_pool.practice_card_ids(data_dir, slug)]
     return {"book": slug, "cards": cards}

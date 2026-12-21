@@ -136,15 +136,19 @@ def write_full_cards(data_dir, slug):
                                   {"schema_version": 1, "chapter": chapter, "cards": cards})
 
 
-def make_ranked_book(data_dir, slug="demo"):
-    """A split book with a valid profile, full cards and a current ranking. Active order: c01-01, c01-02, c02-01."""
+def make_ranked_book(data_dir, slug="demo", groups=None):
+    """A split book with a valid profile, full cards and a current ranking. Active order: c01-01, c01-02, c02-01.
+
+    groups replaces the default ranker groups (centrality and relevance 5, 4 and 3 for the three cards).
+    """
     from scenework import ranking
     make_split_book(data_dir, slug)
     write_profile(data_dir)
     write_full_cards(data_dir, slug)
-    write_ranking_reply(data_dir, slug, 1, [group("c01-01", centrality=5, relevance=5),
-                                            group("c01-02", centrality=4, relevance=4),
-                                            group("c02-01", centrality=3, relevance=3)])
+    if groups is None:
+        groups = [group("c01-01", centrality=5, relevance=5), group("c01-02", centrality=4, relevance=4),
+                  group("c02-01", centrality=3, relevance=3)]
+    write_ranking_reply(data_dir, slug, 1, groups)
     ranking.check_ranking(data_dir, slug, 1)
     return data_dir
 
@@ -169,3 +173,20 @@ def good_brief(scene_id, **overrides):
 def write_brief(data_dir, slug, scene_id, brief):
     """Write scenes/<scene id>.brief.json the way the scenario writer would."""
     return write_raw(storage.scene_brief_path(data_dir, slug, scene_id), brief)
+
+
+def groups_with_scores(*scores):
+    """Ranker groups for c01-01, c01-02 and c02-01 (in that order) with the given (centrality, relevance) pairs."""
+    return [group(card_id, centrality=centrality, relevance=relevance)
+            for card_id, (centrality, relevance) in zip(("c01-01", "c01-02", "c02-01"), scores)]
+
+
+def write_grade_at(data_dir, slug, scene_id, card_id, score, time, setting="work", record_type="grade"):
+    """Append a history record with a chosen "time", so a test can set the order of grades across books.
+
+    record_type "ungraded" writes a scene without a score.
+    """
+    record = {"type": record_type, "time": time, "scene_id": scene_id, "card_id": card_id, "setting": setting}
+    if record_type == "grade":
+        record["score"] = score
+    storage.append_jsonl(storage.history_path(data_dir, slug), record)

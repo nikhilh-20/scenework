@@ -300,7 +300,12 @@ ACTIVE_SCENE_KEYS_WITHOUT_SESSION = ACTIVE_SCENE_KEYS - {"session_id"}
 SESSION_ID_ENV_VAR = "CLAUDE_CODE_SESSION_ID"
 PENDING_BRIEF_KEYS = frozenset({"scene_id", "brief_path"})
 MAX_PREVIOUS_SCENES = 5
-NO_TECHNIQUES_MESSAGE = "There are no techniques to practise for this book."
+NO_TECHNIQUES_MESSAGE = "There are no techniques to practise."
+# No book passes the readiness check (split, valid profile, current ranking), so there is nothing to practise.
+NO_BOOK_READY_MESSAGE = "No book is ready for practice. Type /practice followed by the path of a book."
+# Reasons a split book is not ready for practice (written to the debug log).
+NOT_READY_NO_PROFILE = "the profile is missing or not valid"
+NOT_READY_RANKING = "the ranking is {state}"
 
 # --- Scene brief written by the scenario writer ----------------------------
 BRIEF_FIELDS = ("scene_id", "counterpart_role", "scene", "counterpart_wants", "hidden_concern",

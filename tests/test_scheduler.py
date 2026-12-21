@@ -225,3 +225,47 @@ def test_a_new_card_after_a_work_scene_gets_daily_life():
 
 def test_a_new_card_after_a_daily_life_scene_gets_work():
     assert scheduler.pick_setting("b", scenes(("a", "daily_life"))) == "work"
+
+
+# --- cards named by (book, card id) pairs, as practice across several books does -------------------------
+
+X, Y = "book-x", "book-y"
+SAME_ID_POOL = [(X, "c1"), (Y, "c1"), (X, "c2"), (Y, "c2")]     # the same card id exists in both books
+
+
+def test_the_same_card_id_in_two_books_is_two_cards():
+    # Only (X, c1) is graded. (Y, c1) has the same id but no grade, so it is the first ungraded card.
+    assert scheduler.pick_card(SAME_ID_POOL, grades(((X, "c1"), 3)), None) == (Y, "c1")
+
+
+def test_the_last_card_is_a_pair_so_the_same_id_in_another_book_is_allowed():
+    assert scheduler.pick_card(SAME_ID_POOL, [], (X, "c1")) == (Y, "c1")
+
+
+def test_a_weak_card_is_due_after_two_graded_scenes_of_any_book():
+    # (X, c1) is weak. One graded scene of book X and one of book Y came after it.
+    history = grades(((X, "c1"), 0), ((X, "c2"), 3), ((Y, "c2"), 3))
+    assert scheduler.pick_card(SAME_ID_POOL, history, None) == (X, "c1")
+
+
+def test_a_weak_card_is_not_due_when_only_one_scene_came_after_it():
+    history = grades(((X, "c1"), 0), ((Y, "c2"), 3))
+    assert scheduler.pick_card(SAME_ID_POOL, history, None) == (Y, "c1")
+
+
+def test_weak_cards_of_two_books_are_ordered_by_their_recent_scores_then_rank():
+    history = grades(((Y, "c1"), 1), ((X, "c1"), 0), ((X, "c2"), 3), ((Y, "c2"), 3))
+    assert scheduler.pick_card(SAME_ID_POOL, history, None) == (X, "c1")
+    tie = grades(((Y, "c1"), 1), ((X, "c1"), 1), ((X, "c2"), 3), ((Y, "c2"), 3))
+    assert scheduler.pick_card(SAME_ID_POOL, tie, None) == (X, "c1")        # equal mean: the higher rank
+
+
+def test_the_setting_counts_of_a_card_do_not_include_the_same_id_in_another_book():
+    practised = scenes(((X, "c1"), "work"), ((X, "c1"), "work"))
+    assert scheduler.pick_setting((X, "c1"), practised) == "daily_life"
+    assert scheduler.pick_setting((Y, "c1"), practised) == "daily_life"     # no scene yet: tie, avoids the last setting
+
+
+def test_a_setting_tie_avoids_the_setting_of_the_newest_scene_of_any_book():
+    practised = scenes(((X, "c1"), "daily_life"), ((Y, "c2"), "work"))
+    assert scheduler.pick_setting((X, "c2"), practised) == "daily_life"

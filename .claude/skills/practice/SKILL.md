@@ -36,7 +36,7 @@ Run `scene status`.
   used: in item 6, tell them to type /practice followed by the same words.
 - No active scene: continue below.
 
-## 1. Which book
+## 1. Books
 
 The argument is a book path when it ends in `.epub` or `.pdf` (in any letter case). Any other
 argument is a **focus**: the user's own words for the situation they want to practise (for
@@ -45,9 +45,10 @@ exactly as the user wrote them for step 4 and never put them on a command line. 
 means no focus. A focus longer than 400 characters cannot be used: ask the user for a shorter
 one and wait.
 
-- If the user gave a book path: run `split <path>`. The "book" value is the book's slug.
-- Otherwise run `book list`. One book: use it. Several: ask which. None: ask for the path of
-  an EPUB or PDF file (EPUB preferred: a PDF needs bookmarks).
+Practice goes through the techniques of every prepared book together. Never ask which book.
+- If the user gave a book path: run `split <path>`. The "book" value is that book's slug.
+- Otherwise run `book list`. If it lists no book, ask for the path of an EPUB or PDF file (EPUB
+  preferred: a PDF needs bookmarks).
 
 ## 2. Profile (asked once, ever)
 
@@ -90,9 +91,18 @@ cards. When the check passes, `profile check` prints `"resume": true` or `false`
 first, ask for the path, check it and run `profile resume '<path>'` as above, and say the
 ranking will be redone on the next run. There is no command to delete a resume.
 
-## 3. Prepare the book (once per book)
+## 3. Prepare the books (once per book)
 
-Run `book status <slug>`. Skip each step that is already done.
+Which books to prepare:
+- The book given by path (step 1): all three parts below, skipping each part that is already done.
+- Every other book that `book list` shows: run `book status <slug>`. A book with no chapter that has
+  cards is left alone, and so is a book where any chapter has no cards (`book status` shows
+  `"cards": false` for it): it is not fully prepared, so it is not part of practice, and the user
+  finishes it with `/practice` followed by its path (step 5 says so). A book where every chapter has
+  cards and whose ranking is "missing" or "stale" gets only the **Ranking** part again. Any other
+  book needs nothing.
+
+For each book that needs work, run `book status <slug>` first.
 
 **Cards.** For every chapter without cards, first run `cards reset <slug> <chapter>` (it moves
 any earlier attempt out of the way), then start one `book-analyst` subagent per chapter, all
@@ -119,41 +129,62 @@ Output file: data/books/<slug>/raw/ranking-a<attempt>.json" (attempt starts at 1
 problems listed and the next attempt number, as for the cards. Its "practice_order" lists the
 technique of every group, best first: practice goes through all of them, and none is rotated out.
 
-When all three are done, tell the user in a few lines: how many cards, how many were dropped,
+When the work is done, tell the user in a few lines, for each book that was worked on: how many cards, how many were dropped,
 the recall result (lessons covered out of practicable lessons, and any gaps), how many
 techniques are in the practice rotation, and the first five of them in order. Then say: "Type
 /clear, then /practice to start the first scene." If the user gave a focus, say instead: "Type
 /clear, then /practice followed by the same words to practise that situation." Stop here. You
 have now seen the cards, so you must not play a scene in this session.
 
-If the book was already prepared when this skill started, go on to step 4 (or step 5 when there is no focus).
+If nothing was prepared or ranked in this session (every book was already prepared and its ranking
+current), go on to step 4 (or step 5 when there is no focus). If any card extraction, recall check or
+ranking ran in this session, stop as described above, whichever book it was for: this session has now
+seen cards.
 
 ## 4. Focus (only when the user gave one)
 
-Skip this step when there is no focus. Otherwise:
+Skip this step when there is no focus. Otherwise the focus is matched in every ready book. A book
+is ready when `book status <slug>` shows `"profile": true` and `"ranking": "current"`. Books that
+are not ready are skipped here (step 5 tells the user about them). If no book is ready, run
+`scene prepare --focused` (it checks the books first and stops with a one-line message, "No book is
+ready for practice. ..."), tell the user that message, and stop. Otherwise do the following for each ready
+book, running the matchers of the different books in parallel (all `focus-matcher` subagents in
+the same message):
 1. Run `focus reset <slug>`. If it is refused (blocked by the hook because a scene is in play,
    or "Not available during a practice scene."), an earlier preparation was left half done: run
-   `scene prepare <slug>`, then `scene abandon <scene_id>` with the scene id it prints, then
+   `scene prepare`, then `scene abandon <scene_id>` with the scene id it prints, then
    run `focus reset <slug>` again.
-2. Start one `focus-matcher` subagent with this message, three lines, the focus alone on its
-   own line (if the user's words have line breaks, join them with spaces):
-   "Card files: <every data/books/<slug>/cards/NN.json>.
+2. Start one `focus-matcher` subagent for the book with this message, three lines, the focus alone
+   on its own line (if the user's words have line breaks, join them with spaces):
+   "Card files: <every data/books/<slug>/cards/NN.json of this book>.
    Focus: <the user's words, exactly>
-   Output file: data/books/<slug>/raw/focus-a<K>.json" (K starts at 1).
+   Output file: data/books/<slug>/raw/focus-a<K>.json" (K starts at 1). Each matcher gets only
+   its own book's card files and its own Output file path.
 3. Run `focus check <slug> <K>`. It prints only a status, the attempt, a count and problems: no
    card or technique, because you are about to play the other person.
-   - "accepted": go on to step 5 and use `--focused`.
-   - "no_match": tell the user plainly that no technique in this book fits that focus, and stop.
-   - "retry": start a fresh `focus-matcher` with the same message plus "Your previous answer was
-     rejected for these reasons: <problems, one per line>" and K+1 in its Output file line, then
-     check again.
-   - "failed": tell the user the focus could not be matched, and stop.
+   - "accepted": this book has a focus.
+   - "no_match": no technique of this book fits the focus.
+   - "retry": start a fresh `focus-matcher` for this book with the same message plus "Your
+     previous answer was rejected for these reasons: <problems, one per line>" and K+1 in its
+     Output file line, then check again.
+   - "failed": skip this book, and tell the user briefly that the focus could not be matched in
+     that book.
+
+When every ready book has its result:
+- At least one book is "accepted": go on to step 5 and use `--focused`.
+- Every book is "no_match": tell the user plainly that no technique of their books fits that
+  focus, and stop.
+- No book is "accepted" and at least one "failed": tell the user the focus could not be matched,
+  and stop.
 
 ## 5. Prepare and start a scene
 
-Run `scene prepare <slug>`, or `scene prepare <slug> --focused` when step 4 accepted a focus. It
-prints a scene id, two paths, a status and a difficulty ("easy", "firm", "hard", or null for a scene
-made before levels existed). Remember the difficulty: item 3a of "After the scene" uses it. Do not read the key file: it holds the answer key, and you are about to play the other person. (A hook blocks
+Run `scene prepare`, or `scene prepare --focused` when step 4 accepted a focus. It picks the card
+across every ready book. It prints a scene id, the scene's book (a slug), two paths, a status, a
+difficulty ("easy", "firm", "hard", or null for a scene made before levels existed) and "not_ready"
+(a list of books). Remember the difficulty: item 3a of "After the scene" uses it. If "not_ready" is
+not empty, tell the user in one line that those books are not part of practice until they are
+prepared (`/practice` followed by the path of the book). Do not read the key file: it holds the answer key, and you are about to play the other person. (A hook blocks
 reading it.) If the status is "ready", the brief is already written and checked: go straight
 to `scene start`.
 
@@ -185,8 +216,9 @@ end the scene.
 ## After the scene
 
 When a hook says the scene is over:
-1. Run `scene status` for the scene id and the book slug, then `scene finish <scene_id>`. It
-   prints the key, brief, transcript and grade paths.
+1. Run `scene status` for the scene id and the book slug (the book of the scene's card; every raw
+   file path below uses it), then `scene finish <scene_id>`. It prints the key, brief, transcript
+   and grade paths.
 2. Start one `judge` subagent: "Scene id <scene_id>. Key file: <key_path>. Brief file:
    <brief_path>. Transcript file: <transcript_path>.
    Output file: data/books/<slug>/raw/grade-<scene_id>-a<attempt>.json" and run
@@ -197,8 +229,8 @@ When a hook says the scene is over:
 3. Show the user the result plainly: the technique, the score (0 not used, 1 misused, 2 used,
    3 used well), the summary, each piece of evidence with its comment, and the judge's note
    on whether you (the partner) played fairly.
-3a. **Progress.** Run `progress <slug>` (the slug is in `scene status`) and tell the user in one
-   or two lines, in plain words, no JSON: this card's level for next time, and overall progress.
+3a. **Progress.** Run `progress` and tell the user in one or two lines, in plain words, no JSON:
+   this card's level for next time, and overall progress across all prepared books.
    - The level: "last.level_next" is the level of the next scene for this card. Compare it with
      this scene's difficulty (printed by `scene prepare`, if you still have it): say "harder",
      "easier" or "the same level". If you do not have this scene's difficulty, just name the
@@ -237,5 +269,5 @@ When a hook says the scene is over:
    If they undo, run `scene undo <scene_id>`. Do not use "last" now: it is the newest remaining
    graded scene, often another technique, or null. Say this technique goes back to the level this
    scene had (`scene prepare` printed it; if you do not have it, say only that the grade no longer
-   counts), then run `progress <slug>` and give only the overall counts (item 3a, "Overall").
+   counts), then run `progress` and give only the overall counts (item 3a, "Overall").
 6. Say: "Type /clear, then /practice for the next scene."

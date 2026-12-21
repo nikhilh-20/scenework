@@ -59,13 +59,13 @@ claude
 
 You don't need to copy anything into your Claude Code skills folder. The `/practice` skill, its subagents and its hooks live in this repo's `.claude/` folder, and Claude Code loads them when you start it here. The first time, Claude Code asks whether you trust the folder: say yes, or the hooks that run the scene and the status line won't start. It will also ask, several times, before running a `.venv/bin/python -m scenework` command or writing a file under `data/`. Allow them; for the command, pick the option that stops it asking again.
 
-**3. Give it your book.** Make a `books` folder, copy the book into it under a simple name with no spaces (letters, digits, `-` and `_`; git ignores `.epub` and `.pdf` files), and type:
+**3. Give it your book.** Add as many books as you like, one at a time. Make a `books` folder, copy the book into it under a simple name with no spaces (letters, digits, `-` and `_`; git ignores `.epub` and `.pdf` files), and type:
 
 ```
 /practice books/my-book.epub
 ```
 
-or, for a PDF, `/practice books/my-book.pdf`.
+or, for a PDF, `/practice books/my-book.pdf`. To add another book later, type `/practice` with the path of the new book; the books you added before stay in your practice.
 
 EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), because that is how the chapters are found. A PDF without bookmarks is refused with a message saying why. A chapter's heading is looked for on the bookmark's page and on the following pages, up to the page of the next bookmark; if it is not found, the split stops with a message naming the chapter.
 
@@ -85,9 +85,9 @@ EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), be
 
 **8. See the better version.** Then it usually shows the same conversation done well, with notes on the lines that matter and, under each better line, what you actually said at that point, like the example at the top of this page. If it can't write one that passes its own check, it says so and skips this step.
 
-**9. Next scene.** Type `/clear`, then `/practice`. A plain `/practice` goes through every technique of the book over time, best first, and none is dropped. A technique you scored below 2 comes back after two other scenes, ahead of techniques you have not tried yet. If you close Claude Code in the middle of a scene, `/practice` in the new window picks it back up. Running `/practice` in another window moves the scene to that window.
+**9. Next scene.** Type `/clear`, then `/practice`. A plain `/practice` goes through every technique of all your prepared books over time. The techniques of the books are mixed by how useful each one is for your life, best first, and none is dropped. A scene belongs to the book of its technique. If you change your answers, a plain `/practice` redoes the rankings of your prepared books itself. A book that is not ready, for example one that was split but whose preparation did not finish, so it has no ranking yet, is left out until you run `/practice` with its path again, and the tool tells you which. A technique you scored below 2 comes back after two other scenes, ahead of techniques you have not tried yet. If you close Claude Code in the middle of a scene, `/practice` in the new window picks it back up. Running `/practice` in another window moves the scene to that window.
 
-**Difficulty and progress.** Each technique has its own level: easy, firm or hard. At "easy" the other person argues plainly and gives ground readily once their worry is met. At "firm" they hold their position and push back. At "hard" they push hard, treat the matter as settled or give an ultimatum, and are slow to give ground, but they are still a real person who can be moved. Every technique starts at easy. A score of 3 moves it up one level, a score of 1 or 0 moves it down one level, and a 2 keeps it, so a technique you handle well gets harder and one you struggle with gets easier. The level is worked out from your grades each time, so an overrule or an undo changes it. After each grade the tool tells you the level of that technique's next scene and a short count: techniques practised out of the whole book, how many are at each level, and how many are weak (latest score below 2). You can ask for the count at any time with `.venv/bin/python -m scenework progress <book name>` (the short name that `book list` shows; not during a scene). The judge never sees the level. It changes how the other person is written, it is not a score that moves during the scene.
+**Difficulty and progress.** Each technique has its own level: easy, firm or hard. At "easy" the other person argues plainly and gives ground readily once their worry is met. At "firm" they hold their position and push back. At "hard" they push hard, treat the matter as settled or give an ultimatum, and are slow to give ground, but they are still a real person who can be moved. Every technique starts at easy. A score of 3 moves it up one level, a score of 1 or 0 moves it down one level, and a 2 keeps it, so a technique you handle well gets harder and one you struggle with gets easier. The level is worked out from your grades each time, so an overrule or an undo changes it. After each grade the tool tells you the level of that technique's next scene and a short count: techniques practised out of all your prepared books, how many are at each level, and how many are weak (latest score below 2). You can ask for the count at any time with `.venv/bin/python -m scenework progress` (not during a scene). The judge never sees the level. It changes how the other person is written, it is not a score that moves during the scene.
 
 **Practise a particular situation.** Add your own words after `/practice` to practise the situation you have in mind instead of the next technique in order:
 
@@ -95,7 +95,7 @@ EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), be
 /practice someone pushes back hard or gives me an ultimatum and I fold
 ```
 
-(If the words end in `.epub` or `.pdf`, they are read as the path of a book.) A subagent picks the techniques of the book that would help in that situation, without telling you which, and the scene is built around it: the other person behaves the way you described. If no technique in the book fits, it says so. The words are used for one scene; the next plain `/practice` goes back to the usual order.
+(If the words end in `.epub` or `.pdf`, they are read as the path of a book.) A subagent per book picks the techniques that would help in that situation, without telling you which, and the scene is built around it: the other person behaves the way you described. If no technique in any of your books fits, it says so. The words are used for one scene; the next plain `/practice` goes back to the usual order.
 
 The example screenshots are from test runs with an invented profile, shortened to fit. The grade comes from an earlier run of the same scene.
 
@@ -115,7 +115,7 @@ The voice is made on your own computer's processor, with no internet after the d
 
 ### How do I practice negotiation on my own?
 
-Pick a negotiation book you have as an EPUB file or a PDF with bookmarks, run `/practice` with it, and play the scenes. Each scene is one conversation with no turn limit: it lasts until you agree, you stop, or the other person runs out of patience and leaves, with a grade and a better version at the end. Practice goes through every technique of the book, and the ones you score lowest on come back sooner.
+Pick a negotiation book you have as an EPUB file or a PDF with bookmarks, run `/practice` with it, and play the scenes. Each scene is one conversation with no turn limit: it lasts until you agree, you stop, or the other person runs out of patience and leaves, with a grade and a better version at the end. Practice goes through every technique of every book you added, and the ones you score lowest on come back sooner.
 
 ### Can it help me negotiate my salary or ask for a raise?
 

@@ -10,7 +10,7 @@ PREFIX = ".venv/bin/python -m scenework"
 SCENE_ID = "s20260101-000001-aaaa"
 ALLOWED = [
     f"{PREFIX} scene status",
-    f"{PREFIX} scene prepare the-example-book",
+    f"{PREFIX} scene prepare",
     f"{PREFIX} scene start {SCENE_ID}",
     f"{PREFIX} scene check-brief {SCENE_ID}",
     f"{PREFIX} scene abandon {SCENE_ID}",
@@ -28,7 +28,7 @@ DENIED_SUBCOMMANDS = [
     f"{PREFIX} ranking reset the-example-book",
     f"{PREFIX} focus check the-example-book 1",                 # a focus is asked for before a scene, never in one
     f"{PREFIX} focus reset the-example-book",
-    f"{PREFIX} scene prepare the-example-book --focused",       # an option: a focused prepare runs before a scene
+    f"{PREFIX} scene prepare --focused",       # an option: a focused prepare runs before a scene
     f"{PREFIX} scene check-ideal {SCENE_ID} 1",                   # only used after the scene is finished
     f"{PREFIX} scene accept-ideal {SCENE_ID} 1",
     f"{PREFIX} cards check the-example-book 1 1",
@@ -51,7 +51,7 @@ DENIED_SUBCOMMANDS = [
     f"{PREFIX} scene status -h",
     f"{PREFIX} scene status --help",
     f"{PREFIX} book status -x",
-    f"{PREFIX} scene prepare x -",
+    f"{PREFIX} scene prepare -",
     f"{PREFIX} scene status ok --data-dir=x",
     f"{PREFIX} scene status  extra",                                 # a double space is an empty word
     f"{PREFIX}  scene status",

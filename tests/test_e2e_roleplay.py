@@ -41,7 +41,7 @@ def stop_hook(data_dir, tmp_path, text):
 
 def test_a_whole_scene_from_prepare_to_grade(data_dir, tmp_path, capsys):
     make_ranked_book(data_dir, SLUG)
-    prepared = command(capsys, data_dir, "scene", "prepare", SLUG)
+    prepared = command(capsys, data_dir, "scene", "prepare")
     scene = prepared["scene_id"]
     write_brief(data_dir, SLUG, scene, good_brief(scene))                # stands in for the scenario writer
     assert command(capsys, data_dir, "scene", "check-brief", scene) == {"status": "ok"}
@@ -109,7 +109,7 @@ def test_a_whole_scene_from_prepare_to_grade(data_dir, tmp_path, capsys):
 
 def test_the_user_stop_word_ends_a_scene_and_it_can_still_be_finished(data_dir, tmp_path, capsys):
     make_ranked_book(data_dir, SLUG)
-    scene = command(capsys, data_dir, "scene", "prepare", SLUG)["scene_id"]
+    scene = command(capsys, data_dir, "scene", "prepare")["scene_id"]
     write_brief(data_dir, SLUG, scene, good_brief(scene))
     command(capsys, data_dir, "scene", "check-brief", scene)
     command(capsys, data_dir, "scene", "start", scene)

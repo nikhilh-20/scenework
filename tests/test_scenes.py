@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from scenework import brief_check, config, history, ranking, scene_state, scenes, storage
+from scenework import brief_check, config, history, practice_pool, ranking, scene_state, scenes, storage
 from scenework.errors import BookError
 from tests.book_factory import (PROFILE_QUOTE_WORK, TECHNIQUES, card_quote, good_brief, group, make_ranked_book,
                                 write_brief, write_cards_file, write_profile, write_ranking_reply)
@@ -16,7 +16,7 @@ def book(data_dir):
 
 
 def prepare(data_dir):
-    return scenes.prepare_scene(data_dir, SLUG)
+    return scenes.prepare_scene(data_dir)
 
 
 def key_of(data_dir, scene_id):
@@ -47,29 +47,29 @@ def ready_scene(data_dir):
 # --- prepare: requirements -----------------------------------------------------------------------------
 
 def test_prepare_needs_a_split_book(data_dir):
-    with pytest.raises(BookError, match="No split book"):
+    with pytest.raises(BookError, match="No book is ready for practice"):
         prepare(data_dir)
 
 
 def test_prepare_needs_a_valid_profile(book):
     storage.profile_path(book).unlink()
-    with pytest.raises(BookError, match="The profile is missing or not valid"):
+    with pytest.raises(BookError, match="No book is ready for practice"):
         prepare(book)
     write_profile(book, {"work": "", "daily_life": "x", "improve": "y"})
-    with pytest.raises(BookError, match="The profile is missing or not valid"):
+    with pytest.raises(BookError, match="No book is ready for practice"):
         prepare(book)
 
 
 def test_prepare_needs_a_ranking(book):
     storage.ranking_path(book, SLUG).unlink()
-    with pytest.raises(BookError, match="ranking for this book is missing"):
+    with pytest.raises(BookError, match="No book is ready for practice"):
         prepare(book)
 
 
 def test_prepare_refuses_a_stale_ranking(book):
     write_profile(book, {"work": "a different job entirely, with new words", "daily_life": "x y z",
                          "improve": "p q r"})
-    with pytest.raises(BookError, match="out of date"):
+    with pytest.raises(BookError, match="No book is ready for practice"):
         prepare(book)
 
 
@@ -84,7 +84,7 @@ def test_prepare_with_an_empty_ranking_is_an_error(book):
     ranking = json.loads(storage.ranking_path(book, SLUG).read_text())
     ranking["groups"] = []
     storage.write_json_atomic(storage.ranking_path(book, SLUG), ranking)
-    with pytest.raises(BookError, match="There are no techniques to practise for this book."):
+    with pytest.raises(BookError, match="There are no techniques to practise."):
         prepare(book)
 
 
@@ -97,7 +97,7 @@ def test_a_damaged_ranking_groups_list_is_an_error(book):
 
 
 def test_practice_card_ids_are_the_primary_of_every_group_in_stored_order(book):
-    assert scenes.practice_card_ids(book, SLUG) == ["c01-01", "c01-02", "c02-01"]
+    assert practice_pool.practice_card_ids(book, SLUG) == ["c01-01", "c01-02", "c02-01"]
 
 
 def test_a_group_with_relevance_zero_is_in_the_pool(data_dir):
@@ -107,14 +107,14 @@ def test_a_group_with_relevance_zero_is_in_the_pool(data_dir):
                                             group("c01-02", centrality=5, relevance=0, quote=""),
                                             group("c02-01", centrality=0, relevance=0, quote="")])
     ranking.check_ranking(data_dir, SLUG, 1)
-    assert scenes.practice_card_ids(data_dir, SLUG) == ["c01-01", "c01-02", "c02-01"]
+    assert practice_pool.practice_card_ids(data_dir, SLUG) == ["c01-01", "c01-02", "c02-01"]
 
 
 def test_a_ranking_file_with_an_old_active_list_gives_the_full_pool(book):
     saved = json.loads(storage.ranking_path(book, SLUG).read_text())
     saved["active"] = ["c01-02"]
     storage.write_json_atomic(storage.ranking_path(book, SLUG), saved)
-    assert scenes.practice_card_ids(book, SLUG) == ["c01-01", "c01-02", "c02-01"]
+    assert practice_pool.practice_card_ids(book, SLUG) == ["c01-01", "c01-02", "c02-01"]
     assert state_of(book, prepare(book)["scene_id"])["card_id"] == "c01-01"
 
 
@@ -122,7 +122,7 @@ def test_a_ranking_file_with_an_old_active_list_gives_the_full_pool(book):
 
 def test_prepare_prints_only_ids_paths_and_status(book):
     out = prepare(book)
-    assert set(out) == {"scene_id", "key_path", "brief_path", "status", "difficulty"} and out["status"] == "pending"
+    assert set(out) == {"scene_id", "book", "key_path", "brief_path", "status", "difficulty", "not_ready"} and out["status"] == "pending"
     assert out["key_path"] == str(storage.scene_key_path(book, SLUG, out["scene_id"]).resolve())
     assert out["brief_path"] == str(storage.scene_brief_path(book, SLUG, out["scene_id"]).resolve())
     printed = json.dumps(out)
@@ -281,14 +281,6 @@ def test_the_newest_waiting_scene_is_reused(book):
     out = prepare(book)
     assert out["scene_id"] == newer and out["status"] == "ready"
     assert state_of(book, older)["status"] == "pending"
-
-
-def test_scenes_of_another_book_are_not_reused(book):
-    other = make_ranked_book(book, "other")
-    assert other == book
-    first = scenes.prepare_scene(book, "demo")
-    second = scenes.prepare_scene(book, "other")
-    assert first["scene_id"] != second["scene_id"]
 
 
 # --- check-brief ---------------------------------------------------------------------------------------
@@ -691,7 +683,7 @@ def make_focus(data_dir, card_ids, text=FOCUS_TEXT, attempt=1):
 
 
 def prepare_focused(data_dir):
-    return scenes.prepare_scene(data_dir, SLUG, focused=True)
+    return scenes.prepare_scene(data_dir, focused=True)
 
 
 def test_a_focused_prepare_picks_among_the_focus_cards_and_stores_the_text_in_the_key(book):
@@ -705,7 +697,7 @@ def test_a_focused_prepare_picks_among_the_focus_cards_and_stores_the_text_in_th
 def test_a_focused_prepare_prints_only_ids_paths_and_status(book):
     make_focus(book, ["c01-02"])
     out = prepare_focused(book)
-    assert set(out) == {"scene_id", "key_path", "brief_path", "status", "difficulty"} and out["status"] == "pending"
+    assert set(out) == {"scene_id", "book", "key_path", "brief_path", "status", "difficulty", "not_ready"} and out["status"] == "pending"
     printed = json.dumps(out)
     assert FOCUS_TEXT not in printed and "c01-02" not in printed.replace(out["scene_id"], "")
     for technique in TECHNIQUES.values():
