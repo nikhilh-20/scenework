@@ -36,6 +36,8 @@ DENIED_SUBCOMMANDS = [
     f"{PREFIX} recall check the-example-book 1",
     f"{PREFIX} split book.epub",
     f"{PREFIX} practice summary",
+    f"{PREFIX} progress the-example-book",                      # names a technique, so it is not for a scene
+    f"{PREFIX} progress",
     f"{PREFIX} scene",                                              # no subcommand
     f"{PREFIX} scene bogus",
     f"{PREFIX} scene-status",

@@ -250,6 +250,16 @@ RECENT_GRADES = 3
 # The places a scene can be set in. The names are also the profile answers that describe them.
 SETTINGS = ("work", "daily_life")
 
+# --- Difficulty ------------------------------------------------------------
+# How hard the other person is to move, from the easiest to the hardest. A card's level is never
+# stored: difficulty.py works it out from the card's effective scores, which start at DIFFICULTY_START.
+# A score of DIFFICULTY_UP_SCORE moves the level one step up, a score of DIFFICULTY_DOWN_SCORE or
+# lower moves it one step down, and any other score keeps it.
+DIFFICULTY_LEVELS = ("easy", "firm", "hard")
+DIFFICULTY_START = "easy"
+DIFFICULTY_UP_SCORE = 3
+DIFFICULTY_DOWN_SCORE = 1
+
 # --- Scenes ----------------------------------------------------------------
 SCENES_DIR_NAME = "scenes"
 SCENE_STATE_SUFFIX = ".state.json"
@@ -274,7 +284,9 @@ SCENE_STATUSES = frozenset({SCENE_PENDING, SCENE_READY, SCENE_PLAYING, SCENE_END
                             SCENE_FINISHED, SCENE_ABANDONED})
 # Scenes whose brief was accepted at some point; their "scene" text is used as an earlier scene.
 SCENE_BRIEF_ACCEPTED_STATUSES = frozenset({SCENE_READY, SCENE_PLAYING, SCENE_ENDED, SCENE_FINISHED})
-SCENE_STATE_KEYS = frozenset({"scene_id", "slug", "card_id", "setting", "status", "brief_attempts",
+# "difficulty" is the level the scene was created with (one of DIFFICULTY_LEVELS). A state file written
+# before the field existed has the other set of keys and is read with difficulty null.
+SCENE_STATE_KEYS = frozenset({"scene_id", "slug", "card_id", "setting", "difficulty", "status", "brief_attempts",
                               "created", "updated"})
 # "focus" is the user's own words for the situation to practise, or null. An answer key written before the
 # field existed has the other set of keys and is read with focus null.

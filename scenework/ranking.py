@@ -162,7 +162,7 @@ def require_current(data_dir, slug):
     if state == config.RANKING_STATUS_MISSING:
         raise BookError("The ranking for this book is missing.")
     if state == config.RANKING_STATUS_STALE:
-        raise BookError("The ranking for this book is out of date because the profile or the cards changed.")
+        raise BookError("The ranking for this book is out of date because the profile or the cards changed. Run /practice to redo it.")
 
 
 def _usable_group(group):

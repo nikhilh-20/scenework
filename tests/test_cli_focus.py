@@ -116,7 +116,7 @@ def test_prepare_focused_through_the_command(book, capsys):
     code, out, err = run(capsys, "scene", "prepare", SLUG, "--focused", *arg(book))
     prepared = json.loads(out)
     assert code == 0 and err == "" and out.count("\n") == 1
-    assert set(prepared) == {"scene_id", "key_path", "brief_path", "status"} and prepared["status"] == "pending"
+    assert set(prepared) == {"scene_id", "key_path", "brief_path", "status", "difficulty"} and prepared["status"] == "pending"
     key = json.loads(open(prepared["key_path"]).read())
     assert key["card"]["id"] == "c02-01" and key["focus"] == FOCUS_TEXT
     assert "c02-01" not in out and FOCUS_TEXT not in out

@@ -30,7 +30,7 @@ def test_the_full_flow_through_the_commands(book, capsys):
     code, out, err = run(capsys, "scene", "prepare", SLUG, *arg(book))
     prepared = json.loads(out)
     assert code == 0 and err == "" and out.count("\n") == 1
-    assert set(prepared) == {"scene_id", "key_path", "brief_path", "status"}
+    assert set(prepared) == {"scene_id", "key_path", "brief_path", "status", "difficulty"}
     assert prepared["status"] == "pending"
     scene_id = prepared["scene_id"]
 

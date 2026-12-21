@@ -175,7 +175,7 @@ def test_every_command_comes_from_the_one_table():
                                   "focus check", "scene prepare", "scene check-brief", "scene start", "scene status", "scene abandon",
                                   "scene finish", "scene grade", "scene check-ideal", "scene accept-ideal",
                                   "scene overrule", "scene undo",
-                                  "practice summary", "book list", "voice on", "voice off", "voice status"}
+                                  "practice summary", "progress", "book list", "voice on", "voice off", "voice status"}
     assert {key: command.action for key, command in cli.COMMANDS.items()} == {
         "split": "split the book", "cards reset": "reset the chapter", "cards check": "check the cards",
         "recall check": "check the recall", "book status": "read the book status",
@@ -188,7 +188,7 @@ def test_every_command_comes_from_the_one_table():
         "scene finish": "finish the scene", "scene grade": "grade the scene",
         "scene check-ideal": "check the ideal conversation", "scene accept-ideal": "accept the ideal conversation",
         "scene overrule": "overrule the grade", "scene undo": "undo the grade",
-        "practice summary": "summarise the practice", "book list": "list the books",
+        "practice summary": "summarise the practice", "progress": "show the progress", "book list": "list the books",
         "voice on": "turn on the voice", "voice off": "turn off the voice", "voice status": "read the voice setting"}
 
 

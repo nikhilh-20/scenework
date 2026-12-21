@@ -41,9 +41,16 @@ def _damaged(path):
     return BookError(f"A saved file is damaged: {path}.")
 
 
-def _read_object(path, expected_keys):
-    """Read a JSON file that must be an object with exactly the expected keys."""
+def _read_object(path, expected_keys, old_defaults=None):
+    """Read a JSON file that must be an object with exactly the expected keys.
+
+    old_defaults maps the fields that an older version of the file did not have to the value they
+    are read with. A file that has exactly the keys without those fields is filled in with them.
+    """
     data = storage.read_json(path)
+    if old_defaults and isinstance(data, dict) and set(data) == set(expected_keys) - set(old_defaults):
+        logger.debug("file %s has no %s; read as %s", path, sorted(old_defaults), old_defaults)
+        data = {**data, **old_defaults}
     if not isinstance(data, dict) or set(data) != set(expected_keys):
         raise _damaged(path)
     return data
@@ -51,19 +58,34 @@ def _read_object(path, expected_keys):
 
 # --- State file of a scene -------------------------------------------------
 
-def create_state(data_dir, slug, scene_id, card_id, setting):
-    """Write the state file of a new scene, with status "pending", and return the state."""
+def create_state(data_dir, slug, scene_id, card_id, setting, difficulty):
+    """Write the state file of a new scene, with status "pending", and return the state.
+
+    difficulty is the level the scene is created with (one of DIFFICULTY_LEVELS). A reused scene
+    keeps it, because it is read from this file.
+    """
+    _check_difficulty(difficulty)
     now = storage.utc_now_iso()
-    state = {"scene_id": scene_id, "slug": slug, "card_id": card_id, "setting": setting,
+    state = {"scene_id": scene_id, "slug": slug, "card_id": card_id, "setting": setting, "difficulty": difficulty,
              "status": config.SCENE_PENDING, "brief_attempts": 0, "created": now, "updated": now}
     storage.write_json_atomic(storage.scene_state_path(data_dir, slug, scene_id), state)
     return state
 
 
+def _check_difficulty(difficulty):
+    """A new scene's difficulty must be one of DIFFICULTY_LEVELS. (null exists only in state files
+    written before levels existed; it is never written for a new scene.)"""
+    if difficulty not in config.DIFFICULTY_LEVELS:
+        raise BookError(f"The difficulty must be one of {', '.join(config.DIFFICULTY_LEVELS)}.")
+
+
 def load_state(data_dir, slug, scene_id):
-    """Read a scene's state file. An unknown status or a wrong key is a BookError."""
+    """Read a scene's state file. An unknown status or difficulty or a wrong key is a BookError."""
     path = storage.scene_state_path(data_dir, slug, scene_id)
-    state = _read_object(path, config.SCENE_STATE_KEYS)
+    state = _read_object(path, config.SCENE_STATE_KEYS, {"difficulty": None})
+    if state["difficulty"] is not None and state["difficulty"] not in config.DIFFICULTY_LEVELS:
+        logger.debug("scene %s has unknown difficulty %r", scene_id, state["difficulty"])
+        raise _damaged(path)
     if state["status"] not in config.SCENE_STATUSES:
         logger.debug("scene %s has unknown status %r", scene_id, state["status"])
         raise BookError(f"The scene {scene_id} has an unknown status: {state['status']!r}.")

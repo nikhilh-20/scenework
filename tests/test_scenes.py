@@ -122,7 +122,7 @@ def test_a_ranking_file_with_an_old_active_list_gives_the_full_pool(book):
 
 def test_prepare_prints_only_ids_paths_and_status(book):
     out = prepare(book)
-    assert set(out) == {"scene_id", "key_path", "brief_path", "status"} and out["status"] == "pending"
+    assert set(out) == {"scene_id", "key_path", "brief_path", "status", "difficulty"} and out["status"] == "pending"
     assert out["key_path"] == str(storage.scene_key_path(book, SLUG, out["scene_id"]).resolve())
     assert out["brief_path"] == str(storage.scene_brief_path(book, SLUG, out["scene_id"]).resolve())
     printed = json.dumps(out)
@@ -199,7 +199,7 @@ def _find_card_text(data_dir, card_id):
 def accepted_scene(data_dir, card_id, number, status="finished", text=None, focus=None):
     """Write a scene of the given card whose brief was accepted at some time."""
     scene_id = f"s2025010{number}-000000-aaaa"
-    state = scene_state.create_state(data_dir, SLUG, scene_id, card_id, "work")
+    state = scene_state.create_state(data_dir, SLUG, scene_id, card_id, "work", "easy")
     scene_state.write_key(data_dir, SLUG, scene_id, _find_card_text(data_dir, card_id), "work", [], focus)
     state["status"] = status
     scene_state.save_state(data_dir, state)
@@ -705,7 +705,7 @@ def test_a_focused_prepare_picks_among_the_focus_cards_and_stores_the_text_in_th
 def test_a_focused_prepare_prints_only_ids_paths_and_status(book):
     make_focus(book, ["c01-02"])
     out = prepare_focused(book)
-    assert set(out) == {"scene_id", "key_path", "brief_path", "status"} and out["status"] == "pending"
+    assert set(out) == {"scene_id", "key_path", "brief_path", "status", "difficulty"} and out["status"] == "pending"
     printed = json.dumps(out)
     assert FOCUS_TEXT not in printed and "c01-02" not in printed.replace(out["scene_id"], "")
     for technique in TECHNIQUES.values():
@@ -883,3 +883,89 @@ def test_the_old_key_without_a_focus_field_is_not_changed_by_reuse(book):
     before = path.read_text()
     prepare(book)
     assert path.read_text() == before
+
+
+# --- difficulty ----------------------------------------------------------------------------------------------
+
+def test_a_card_without_grades_gets_the_start_level(book):
+    out = prepare(book)
+    assert out["difficulty"] == "easy" and state_of(book, out["scene_id"])["difficulty"] == "easy"
+
+
+def test_prepare_prints_a_level_name_and_never_the_card(book):
+    out = prepare(book)
+    assert out["difficulty"] in config.DIFFICULTY_LEVELS
+    assert "c01-01" not in json.dumps(out).replace(out["scene_id"], "")
+
+
+def test_the_level_follows_the_grades_of_the_chosen_card(book):
+    # c01-01 was scored 3 twice (it would be "hard"), but c01-02 was practised longest ago, so it is
+    # chosen, and its level comes from its own score of 2: "easy".
+    grade_cards(book, ("c01-02", 2), ("c02-01", 2), ("c01-01", 3), ("c01-01", 3))
+    out = prepare(book)
+    assert state_of(book, out["scene_id"])["card_id"] == "c01-02" and out["difficulty"] == "easy"
+
+
+def test_a_card_that_scored_three_is_prepared_one_level_up(book):
+    grade_cards(book, ("c01-01", 3), ("c01-02", 2), ("c02-01", 2), ("c01-02", 2))   # c01-01 is the longest ago
+    out = prepare(book)
+    assert state_of(book, out["scene_id"])["card_id"] == "c01-01" and out["difficulty"] == "firm"
+
+
+def test_a_weak_card_that_is_due_stays_at_the_lowest_level(book):
+    grade_cards(book, ("c01-02", 0), ("c01-01", 3), ("c02-01", 3))
+    out = prepare(book)
+    assert state_of(book, out["scene_id"])["card_id"] == "c01-02" and out["difficulty"] == "easy"
+
+
+def test_a_card_that_scored_three_then_one_comes_back_a_level_down(book):
+    grade_cards(book, ("c01-01", 3), ("c01-01", 3), ("c01-01", 1), ("c01-02", 2), ("c02-01", 2))
+    out = prepare(book)
+    assert state_of(book, out["scene_id"])["card_id"] == "c01-01" and out["difficulty"] == "firm"
+
+
+def test_an_overrule_or_an_undo_changes_the_level_of_the_next_scene(book):
+    grade_cards(book, ("c01-01", 3), ("c01-02", 2), ("c02-01", 2), ("c01-02", 2))
+    history.append_record(book, SLUG, "undo", {"scene_id": "s20260101-000000-aaaa"})
+    assert prepare(book)["difficulty"] == "easy"       # c01-01's only grade was undone
+
+
+def test_the_level_is_in_the_state_file_and_the_log_but_not_in_the_key(book):
+    grade_cards(book, ("c01-01", 3), ("c01-02", 2), ("c02-01", 2), ("c01-02", 2))
+    out = prepare(book)
+    key = key_of(book, out["scene_id"])
+    assert "difficulty" not in key and "difficulty" not in json.dumps(key)
+    assert set(key) == set(config.SCENE_KEY_KEYS)
+    assert checks(book, "scene_prepared")[-1]["difficulty"] == "firm"
+    assert json.loads(storage.scene_state_path(book, SLUG, out["scene_id"]).read_text())["difficulty"] == "firm"
+
+
+def test_a_reused_ready_scene_keeps_its_level_when_the_grades_change(book):
+    scene_id = ready_scene(book)
+    assert state_of(book, scene_id)["difficulty"] == "easy"
+    grade_cards(book, ("c01-01", 3))
+    out = prepare(book)
+    assert out["scene_id"] == scene_id and out["status"] == "ready" and out["difficulty"] == "easy"
+
+
+def test_a_reused_pending_scene_keeps_its_level_when_the_grades_change(book):
+    first = prepare(book)
+    grade_cards(book, ("c01-01", 3), ("c01-01", 3))
+    again = prepare(book)
+    assert again["scene_id"] == first["scene_id"] and again["difficulty"] == "easy"
+
+
+def test_a_scene_with_an_old_state_file_without_the_level_is_reused_and_prints_null(book):
+    out = prepare(book)
+    path = storage.scene_state_path(book, SLUG, out["scene_id"])
+    state = json.loads(path.read_text())
+    del state["difficulty"]
+    path.write_text(json.dumps(state))
+    again = prepare(book)
+    assert again["scene_id"] == out["scene_id"] and again["difficulty"] is None
+
+
+def test_a_focused_prepare_also_gets_a_level(book):
+    make_focus(book, ["c01-02"])
+    grade_cards(book, ("c01-02", 3))
+    assert prepare_focused(book)["difficulty"] == "firm"

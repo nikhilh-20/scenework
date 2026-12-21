@@ -23,6 +23,7 @@
     python -m scenework scene overrule <scene_id> <score> [--data-dir DIR]
     python -m scenework scene undo <scene_id> [--data-dir DIR]
     python -m scenework practice summary <slug> [--data-dir DIR]
+    python -m scenework progress <slug> [--data-dir DIR]
     python -m scenework book list [--data-dir DIR]
     python -m scenework voice on [--data-dir DIR]
     python -m scenework voice off [--data-dir DIR]
@@ -42,8 +43,8 @@ import sys
 from collections import namedtuple
 from pathlib import Path
 
-from scenework import (book_status, brief_check, cards, config, debuglog, focus, grading, ideal, profile, ranking,
-                       recall, resume, scenes, splitter, storage, voice_settings)
+from scenework import (book_status, brief_check, cards, config, debuglog, focus, grading, ideal, profile, progress,
+                       ranking, recall, resume, scenes, splitter, storage, voice_settings)
 from scenework.errors import BookError
 
 logger = logging.getLogger(__name__)
@@ -171,6 +172,11 @@ def _run_practice_summary(args, data_dir):
     return grading.practice_summary(data_dir, args.slug)
 
 
+def _run_progress(args, data_dir):
+    """Show how many techniques were practised, at which level, and how many are weak."""
+    return progress.book_progress(data_dir, args.slug)
+
+
 def _run_book_list(args, data_dir):
     """List the books that are split."""
     return book_status.list_books(data_dir)
@@ -220,6 +226,7 @@ COMMANDS = {
     "scene overrule": Command("overrule the grade", _run_scene_overrule),
     "scene undo": Command("undo the grade", _run_scene_undo),
     "practice summary": Command("summarise the practice", _run_practice_summary),
+    "progress": Command("show the progress", _run_progress),
     "book list": Command("list the books", _run_book_list),
     "voice on": Command("turn on the voice", _run_voice_on),
     "voice off": Command("turn off the voice", _run_voice_off),
@@ -308,6 +315,7 @@ def _build_parser():
     parser = argparse.ArgumentParser(prog="scenework")
     groups = parser.add_subparsers(dest="group", required=True)
     _add_command(groups, "split", "split", "split an EPUB or a PDF into chapter files", [("book_path", str)])
+    _add_command(groups, "progress", "progress", "show how practice is going for a book", [("slug", str)])
     for group, commands in GROUPED_COMMANDS.items():
         group_parser = groups.add_parser(group)
         default_action = DEFAULT_ACTIONS.get(group)

@@ -24,14 +24,14 @@ def test_an_invalid_scene_id_is_rejected(bad):
 
 
 def test_create_and_load_a_state(data_dir):
-    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     assert set(state) == set(config.SCENE_STATE_KEYS)
     assert state["status"] == "pending" and state["brief_attempts"] == 0
     assert scene_state.load_state(data_dir, SLUG, SCENE) == state
 
 
 def test_a_state_with_an_unknown_status_is_an_error(data_dir):
-    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     state["status"] = "sleeping"
     storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), state)
     with pytest.raises(BookError, match="unknown status"):
@@ -40,14 +40,14 @@ def test_a_state_with_an_unknown_status_is_an_error(data_dir):
 
 @pytest.mark.parametrize("change", [{"extra": 1}, {"slug": "other"}, {"scene_id": "s20260101-000009-ffff"}])
 def test_a_state_with_extra_keys_or_wrong_names_is_damaged(data_dir, change):
-    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), {**state, **change})
     with pytest.raises(BookError, match="damaged"):
         scene_state.load_state(data_dir, SLUG, SCENE)
 
 
 def test_a_state_with_a_missing_key_is_damaged(data_dir):
-    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     del state["created"]
     storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), state)
     with pytest.raises(BookError, match="damaged"):
@@ -61,7 +61,7 @@ ALLOWED = [("pending", "ready"), ("pending", "abandoned"), ("ready", "playing"),
 
 @pytest.mark.parametrize("old,new", ALLOWED)
 def test_allowed_transitions_are_saved(data_dir, old, new):
-    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     state["status"] = old
     scene_state.transition(data_dir, state, new)
     assert scene_state.load_state(data_dir, SLUG, SCENE)["status"] == new
@@ -72,7 +72,7 @@ def test_allowed_transitions_are_saved(data_dir, old, new):
 def test_every_other_transition_is_refused(data_dir, old, new):
     if (old, new) in ALLOWED:
         return
-    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     state["status"] = old
     with pytest.raises(BookError, match="cannot become"):
         scene_state.transition(data_dir, state, new)
@@ -85,8 +85,8 @@ def test_the_table_covers_every_status():
 
 def test_list_states_is_oldest_first(data_dir):
     later = "s20260102-000000-bbbb"
-    scene_state.create_state(data_dir, SLUG, later, "c01-02", "work")
-    scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    scene_state.create_state(data_dir, SLUG, later, "c01-02", "work", "easy")
+    scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     assert [s["scene_id"] for s in scene_state.list_states(data_dir, SLUG)] == [SCENE, later]
     assert scene_state.list_states(data_dir, "other") == []
 
@@ -235,7 +235,7 @@ def test_clear_active_only_for_its_own_scene(data_dir):
 
 
 def test_every_status_change_is_logged_to_checks(data_dir):
-    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work")
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
     scene_state.transition(data_dir, state, "ready")
     scene_state.transition(data_dir, state, "playing")
     with pytest.raises(BookError):
@@ -258,9 +258,48 @@ def test_read_active_none_and_strict_keys(data_dir):
 
 
 def test_find_scene_book(data_dir):
-    scene_state.create_state(data_dir, "demo", SCENE, "c01-01", "work")
+    scene_state.create_state(data_dir, "demo", SCENE, "c01-01", "work", "easy")
     assert storage.find_scene_book(data_dir, SCENE) == "demo"
     with pytest.raises(BookError, match="No scene found"):
         storage.find_scene_book(data_dir, "s20260101-000009-ffff")
     with pytest.raises(BookError, match="not valid"):
         storage.find_scene_book(data_dir, "../..")
+
+
+# --- difficulty ----------------------------------------------------------------------------------------------
+
+def test_a_new_state_holds_its_difficulty(data_dir):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "hard")
+    assert state["difficulty"] == "hard"
+    assert scene_state.load_state(data_dir, SLUG, SCENE)["difficulty"] == "hard"
+
+
+@pytest.mark.parametrize("bad", ["brutal", "", None, 2, "Easy"])
+def test_a_new_state_with_an_unknown_difficulty_is_rejected(data_dir, bad):
+    with pytest.raises(BookError, match="difficulty must be one of"):
+        scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", bad)
+    assert not storage.scene_state_path(data_dir, SLUG, SCENE).exists()
+
+
+def test_an_old_state_without_the_field_is_read_with_difficulty_null(data_dir):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
+    del state["difficulty"]
+    storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), state)
+    assert scene_state.load_state(data_dir, SLUG, SCENE)["difficulty"] is None
+
+
+def test_an_old_state_keeps_null_when_it_is_saved_again(data_dir):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
+    del state["difficulty"]
+    storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), state)
+    scene_state.transition(data_dir, scene_state.load_state(data_dir, SLUG, SCENE), "ready")
+    loaded = scene_state.load_state(data_dir, SLUG, SCENE)
+    assert loaded["difficulty"] is None and loaded["status"] == "ready"
+
+
+@pytest.mark.parametrize("bad", ["brutal", "", 3, ["easy"]])
+def test_a_state_with_an_unknown_difficulty_is_damaged(data_dir, bad):
+    state = scene_state.create_state(data_dir, SLUG, SCENE, "c01-01", "work", "easy")
+    storage.write_json_atomic(storage.scene_state_path(data_dir, SLUG, SCENE), {**state, "difficulty": bad})
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_state(data_dir, SLUG, SCENE)

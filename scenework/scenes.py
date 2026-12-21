@@ -8,8 +8,8 @@ holds the user's words so that the scenario writer can build the scene around th
 """
 import logging
 
-from scenework import (checklog, config, focus, history, profile, ranking, scene_state, scheduler, storage,
-                       transcript)
+from scenework import (checklog, config, difficulty, focus, history, profile, ranking, scene_state, scheduler,
+                       storage, transcript)
 from scenework.errors import BookError
 
 logger = logging.getLogger(__name__)
@@ -76,17 +76,21 @@ def _create_scene(data_dir, slug, states, pool, focus_text):
     """Pick a card (from the pool of card ids) and a setting, write the key and the state file, and return the new state.
 
     focus_text is the user's words for the situation to practise, or None; it goes into the key.
+    The card's difficulty is worked out from the book's effective grades now and stored in the state
+    file only. It is not written to the key, which the judge reads.
     """
-    card_id = scheduler.pick_card(pool, history.effective_grades(data_dir, slug), _last_card_id(states))
+    grades = history.effective_grades(data_dir, slug)
+    card_id = scheduler.pick_card(pool, grades, _last_card_id(states))
     setting = scheduler.pick_setting(card_id, history.practised_scenes(data_dir, slug))
+    level = difficulty.card_level(grades, card_id)
     scene_id = scene_state.new_scene_id()
     scene_state.write_key(data_dir, slug, scene_id, _find_card(data_dir, slug, card_id), setting,
                           _previous_scene_texts(data_dir, slug, card_id, states), focus_text)
-    state = scene_state.create_state(data_dir, slug, scene_id, card_id, setting)
+    state = scene_state.create_state(data_dir, slug, scene_id, card_id, setting, level)
     checklog.log_check(data_dir, slug, config.CHECK_SCENE_PREPARED, scene_id=scene_id,
-                       card_id=card_id, setting=setting, focused=focus_text is not None)
-    logger.debug("prepared scene %s for card %s in %s (focused: %s)", scene_id, card_id, setting,
-                 focus_text is not None)
+                       card_id=card_id, setting=setting, difficulty=level, focused=focus_text is not None)
+    logger.debug("prepared scene %s for card %s in %s at difficulty %s (focused: %s)", scene_id, card_id, setting,
+                 level, focus_text is not None)
     return state
 
 
@@ -158,13 +162,14 @@ def _pool_and_focus(data_dir, slug, focused):
 
 
 def _prepare_output(data_dir, state):
-    """What prepare prints: the scene id, the absolute paths of the key and the brief, and the scene's
-    status ("pending": the brief must be written; "ready": the brief is accepted). No card text."""
+    """What prepare prints: the scene id, the absolute paths of the key and the brief, the scene's
+    status ("pending": the brief must be written; "ready": the brief is accepted) and its difficulty
+    (a level name, or null for a scene made before levels existed). No card text."""
     slug, scene_id = state["slug"], state["scene_id"]
     return {"scene_id": scene_id,
             "key_path": str(storage.scene_key_path(data_dir, slug, scene_id).resolve()),
             "brief_path": str(storage.scene_brief_path(data_dir, slug, scene_id).resolve()),
-            "status": state["status"]}
+            "status": state["status"], "difficulty": state["difficulty"]}
 
 
 def _retire_focus(data_dir, slug, scene_id, focused):
@@ -190,7 +195,7 @@ def _make_or_reuse_scene(data_dir, slug, pool, focus_text):
 
 
 def prepare_scene(data_dir, slug, focused=False):
-    """Prepare the next scene of the book and return its id, the paths of its key and brief, and its status.
+    """Prepare the next scene of the book and return its id, the paths of its key and brief, its status and its difficulty.
 
     The book needs a valid profile and a current ranking, and no other scene
     may be active. With focused=True the card is picked among the cards of
@@ -201,6 +206,8 @@ def prepare_scene(data_dir, slug, focused=False):
     is abandoned). A reused "ready" scene is left as it is (status "ready":
     no new brief is needed). A new or reused "pending" scene gets
     pending_brief.json, which lets the scenario writer write its brief.
+    The scene's difficulty is worked out from the grades when the scene is
+    created and kept in its state file, so a reused scene keeps its level.
     One focus serves one scene: afterwards focus.json is moved to superseded/,
     and a focus.json left over from an earlier request is moved away too when
     this call is not focused.

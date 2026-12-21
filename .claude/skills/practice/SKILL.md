@@ -152,12 +152,14 @@ Skip this step when there is no focus. Otherwise:
 ## 5. Prepare and start a scene
 
 Run `scene prepare <slug>`, or `scene prepare <slug> --focused` when step 4 accepted a focus. It
-prints a scene id, two paths and a status. Do not read the key file: it holds the answer key, and you are about to play the other person. (A hook blocks
+prints a scene id, two paths, a status and a difficulty ("easy", "firm", "hard", or null for a scene
+made before levels existed). Remember the difficulty: item 3a of "After the scene" uses it. Do not read the key file: it holds the answer key, and you are about to play the other person. (A hook blocks
 reading it.) If the status is "ready", the brief is already written and checked: go straight
 to `scene start`.
 
 Otherwise start one `scenario-writer` subagent: "Scene id <scene_id>. Key file: <key_path>. Profile:
 data/profile.json. <if `profile check` said "resume": true, add "Resume file: data/resume.txt.">
+<if the difficulty is not null, add the line "Difficulty: <difficulty>".>
 Write the brief to: <brief_path>." Then run `scene check-brief
 <scene_id>`.
 - "retry": start the writer again with the same message plus "Your previous brief was
@@ -191,10 +193,20 @@ When a hook says the scene is over:
    `scene grade <scene_id> <attempt>` when it finishes. On "retry", start a fresh judge with
    the problems listed and the next attempt number. On "failed", tell the user the scene
    could not be graded (it is logged as ungraded). There is no ideal conversation for an
-   ungraded scene: skip items 3, 4 and 5 and go to item 6.
+   ungraded scene: skip items 3, 3a, 4 and 5 and go to item 6.
 3. Show the user the result plainly: the technique, the score (0 not used, 1 misused, 2 used,
    3 used well), the summary, each piece of evidence with its comment, and the judge's note
    on whether you (the partner) played fairly.
+3a. **Progress.** Run `progress <slug>` (the slug is in `scene status`) and tell the user in one
+   or two lines, in plain words, no JSON: this card's level for next time, and overall progress.
+   - The level: "last.level_next" is the level of the next scene for this card. Compare it with
+     this scene's difficulty (printed by `scene prepare`, if you still have it): say "harder",
+     "easier" or "the same level". If you do not have this scene's difficulty, just name the
+     next level.
+   - Overall: "practised" of "cards" techniques practised, how many are at "easy", "firm" and
+     "hard" ("levels"), and how many are weak ("weak"). If "last" is null (nothing graded, for
+     example after the only grade was undone), say only that nothing is graded yet.
+   Keep it short. If the command fails, give its one-line message and go on.
 4. **Ideal conversation.** Make a realistic better version of the same conversation. K is the
    attempt number: it starts at 1 and the most is 3. <grade_path> is from `scene finish`.
    - (a) Start one `ideal-writer` subagent: "Scene id <scene_id>. Key file: <key_path>. Brief
@@ -219,7 +231,11 @@ When a hook says the scene is over:
      then a colon. Start each user line with "You:". Under each user line, show its "note" in
      italics when it is not null, and, when "your_line" is not null, "You said: <your_line>".
      End with the "takeaway". Say nothing about the judge's checks.
-5. Tell the user they can overrule the score or undo the grade. If they do, run
-   `scene overrule <scene_id> <score>` or `scene undo <scene_id>`. The ideal conversation does
-   not change the score.
+5. Tell the user they can overrule the score or undo the grade. The ideal conversation does not
+   change the score. If they overrule, run `scene overrule <scene_id> <score>`, then show the
+   progress again (item 3a): the scene keeps its place, so "last" is still this scene's card.
+   If they undo, run `scene undo <scene_id>`. Do not use "last" now: it is the newest remaining
+   graded scene, often another technique, or null. Say this technique goes back to the level this
+   scene had (`scene prepare` printed it; if you do not have it, say only that the grade no longer
+   counts), then run `progress <slug>` and give only the overall counts (item 3a, "Overall").
 6. Say: "Type /clear, then /practice for the next scene."
