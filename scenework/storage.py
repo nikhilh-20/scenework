@@ -92,6 +92,22 @@ def ranking_path(data_dir, slug):
     return book_dir(data_dir, slug) / config.RANKING_JSON_NAME
 
 
+def raw_focus_path(data_dir, slug, attempt):
+    """Where the hook saves the focus matcher's reply for one attempt."""
+    name = config.RAW_FOCUS_NAME_FORMAT.format(attempt=attempt)
+    return book_dir(data_dir, slug) / config.RAW_DIR_NAME / name
+
+
+def raw_focus_paths(data_dir, slug):
+    """Every focus matcher reply file that exists for the book, for all attempts."""
+    return sorted((book_dir(data_dir, slug) / config.RAW_DIR_NAME).glob(config.RAW_FOCUS_NAME_PATTERN))
+
+
+def focus_path(data_dir, slug):
+    """The accepted focus of a book: the cards that fit the situation the user asked to practise."""
+    return book_dir(data_dir, slug) / config.FOCUS_JSON_NAME
+
+
 def card_file_paths(data_dir, slug):
     """Every accepted cards file of the book, in name order."""
     return sorted((book_dir(data_dir, slug) / config.CARDS_DIR_NAME).glob(f"*{config.JSON_FILE_SUFFIX}"))

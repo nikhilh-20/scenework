@@ -252,7 +252,7 @@ def test_overrule_of_an_unknown_scene_is_an_error(data_dir, finished):
 
 # --- summary ---------------------------------------------------------------------------------------------
 
-def test_summary_lists_every_active_card_in_rank_order_with_its_numbers(data_dir):
+def test_summary_lists_every_card_of_the_practice_order_with_its_numbers(data_dir):
     make_ranked_book(data_dir, SLUG)
     for number, (card, score) in enumerate([("c01-01", 1), ("c01-01", 3), ("c01-01", 2), ("c01-01", 3),
                                             ("c02-01", 0)], start=1):
@@ -268,6 +268,17 @@ def test_summary_lists_every_active_card_in_rank_order_with_its_numbers(data_dir
          "mean_recent": None},
         {"card_id": "c02-01", "technique": "Calibrated questions", "times_practised": 1, "last_score": 2,
          "mean_recent": 2}]
+
+
+def test_summary_includes_a_card_with_relevance_zero_and_leaves_out_duplicates(data_dir):
+    from scenework import ranking
+    from tests.book_factory import group, write_ranking_reply
+    make_ranked_book(data_dir, SLUG)
+    ranking.reset_ranking(data_dir, SLUG)
+    write_ranking_reply(data_dir, SLUG, 1, [group("c01-01", ["c02-01"], centrality=5, relevance=5),
+                                            group("c01-02", centrality=0, relevance=0, quote="")])
+    ranking.check_ranking(data_dir, SLUG, 1)
+    assert [c["card_id"] for c in grading.practice_summary(data_dir, SLUG)["cards"]] == ["c01-01", "c01-02"]
 
 
 def test_summary_ignores_undone_and_ungraded_scenes(data_dir):

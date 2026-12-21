@@ -9,7 +9,9 @@
     python -m scenework ranking reset <slug> [--data-dir DIR]
     python -m scenework ranking check <slug> <attempt> [--data-dir DIR]
     python -m scenework book status <slug> [--data-dir DIR]
-    python -m scenework scene prepare <slug> [--data-dir DIR]
+    python -m scenework focus reset <slug> [--data-dir DIR]
+    python -m scenework focus check <slug> <attempt> [--data-dir DIR]
+    python -m scenework scene prepare <slug> [--focused] [--data-dir DIR]
     python -m scenework scene check-brief <scene_id> [--data-dir DIR]
     python -m scenework scene start <scene_id> [--data-dir DIR]
     python -m scenework scene status [--data-dir DIR]
@@ -40,7 +42,7 @@ import sys
 from collections import namedtuple
 from pathlib import Path
 
-from scenework import (book_status, brief_check, cards, config, debuglog, grading, ideal, profile, ranking,
+from scenework import (book_status, brief_check, cards, config, debuglog, focus, grading, ideal, profile, ranking,
                        recall, resume, scenes, splitter, storage, voice_settings)
 from scenework.errors import BookError
 
@@ -99,14 +101,24 @@ def _run_ranking_check(args, data_dir):
     return result
 
 
+def _run_focus_reset(args, data_dir):
+    """Move the earlier focus and focus matcher replies out of the way."""
+    return focus.reset_focus(data_dir, args.slug)
+
+
+def _run_focus_check(args, data_dir):
+    """Check one focus matcher reply and return the result (counts only, no card ids)."""
+    return focus.check_focus(data_dir, args.slug, args.attempt)
+
+
 def _run_book_status(args, data_dir):
     """Return what exists for each chapter of the book."""
     return book_status.status(data_dir, args.slug)
 
 
 def _run_scene_prepare(args, data_dir):
-    """Pick the next card and setting and write the answer key."""
-    return scenes.prepare_scene(data_dir, args.slug)
+    """Pick the next card and setting and write the answer key; with --focused, only among the focus cards."""
+    return scenes.prepare_scene(data_dir, args.slug, focused=args.focused)
 
 
 def _run_scene_check_brief(args, data_dir):
@@ -155,7 +167,7 @@ def _run_scene_undo(args, data_dir):
 
 
 def _run_practice_summary(args, data_dir):
-    """Show how practice has gone for each card chosen for practice."""
+    """Show how practice has gone for each card, in the practice order."""
     return grading.practice_summary(data_dir, args.slug)
 
 
@@ -193,6 +205,8 @@ COMMANDS = {
     "profile resume": Command("save the resume", _run_profile_resume),
     "ranking reset": Command("reset the ranking", _run_ranking_reset),
     "ranking check": Command("check the ranking", _run_ranking_check),
+    "focus reset": Command("reset the focus", _run_focus_reset),
+    "focus check": Command("check the focus", _run_focus_check),
     "book status": Command("read the book status", _run_book_status),
     "scene prepare": Command("prepare the scene", _run_scene_prepare),
     "scene check-brief": Command("check the scene brief", _run_scene_check_brief),
@@ -213,11 +227,17 @@ COMMANDS = {
 }
 
 
-def _add_command(subparsers, name, key, help_text, arguments):
-    """Add one command to a parser; key selects its entry in COMMANDS."""
+def _add_command(subparsers, name, key, help_text, arguments, flags=()):
+    """Add one command to a parser; key selects its entry in COMMANDS.
+
+    arguments are (name, type) pairs. flags are names of options without a value (such as
+    "--focused"); each is True when it is given and False when it is not.
+    """
     parser = subparsers.add_parser(name, help=help_text)
     for argument, kind in arguments:
         parser.add_argument(argument, type=kind)
+    for flag in flags:
+        parser.add_argument(flag, action="store_true")
     parser.add_argument("--data-dir", default=str(config.DEFAULT_DATA_DIR))
     parser.set_defaults(command_key=key)
 
@@ -230,7 +250,7 @@ def _scene_id_argument(text):
         raise argparse.ArgumentTypeError(str(error)) from None
 
 
-# Commands that sit under a group word: group -> (name, help, arguments) of each.
+# Commands that sit under a group word: group -> (name, help, arguments[, flags]) of each.
 GROUPED_COMMANDS = {
     "cards": [
         ("reset", "move a chapter's earlier results out of the way", [("slug", str), ("chapter", int)]),
@@ -246,6 +266,10 @@ GROUPED_COMMANDS = {
         ("reset", "move the earlier ranking out of the way", [("slug", str)]),
         ("check", "check a ranker reply", [("slug", str), ("attempt", int)]),
     ],
+    "focus": [
+        ("reset", "move the earlier focus out of the way", [("slug", str)]),
+        ("check", "check a focus matcher reply", [("slug", str), ("attempt", int)]),
+    ],
     "book": [
         ("status", "show what exists for each chapter", [("slug", str)]),
         ("list", "list the books that are split", []),
@@ -257,7 +281,7 @@ GROUPED_COMMANDS = {
     ],
     "practice": [("summary", "show how practice has gone for each card", [("slug", str)])],
     "scene": [
-        ("prepare", "pick the next card and write the scene's answer key", [("slug", str)]),
+        ("prepare", "pick the next card and write the scene's answer key", [("slug", str)], ["--focused"]),
         ("check-brief", "check the scenario writer's brief", [("scene_id", _scene_id_argument)]),
         ("start", "start a ready scene and show its brief", [("scene_id", _scene_id_argument)]),
         ("status", "show the active scene", []),
@@ -290,8 +314,8 @@ def _build_parser():
         sub = group_parser.add_subparsers(dest="action", required=default_action is None)
         if default_action is not None:
             group_parser.set_defaults(command_key=f"{group} {default_action}", data_dir=str(config.DEFAULT_DATA_DIR))
-        for name, help_text, arguments in commands:
-            _add_command(sub, name, f"{group} {name}", help_text, arguments)
+        for name, help_text, arguments, *flags in commands:
+            _add_command(sub, name, f"{group} {name}", help_text, arguments, *flags)
     return parser
 
 

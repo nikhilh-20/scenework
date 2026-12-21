@@ -26,7 +26,7 @@ The architecture and every design decision are in @docs/design.md. That file is 
 ## Agent Tooling Standards
 
 1. None of the agents should have shell access unless a dedicated tool provides it. Even in such cases, shell access should be given such that LLM output does not directly enter the shell. Think how parameterized SQL query was used to defend against SQL injection. Shell access should be provided similarly. This is a mitigation against prompt injection.
-2. Each subagent gets only the tools it needs, set in its definition file. The analyst, the card re-read check and the judge can read files and write nothing else. The scenario writer can write only the scene file. The reality collector (later) can use web search and fetch and write only its notes file. The roleplay partner receives the scene brief only, never the answer key or technique names.
+2. Each subagent gets only the tools it needs, set in its definition file. The analyst, the focus matcher, the card re-read check and the judge can read files and write nothing else. The scenario writer can write only the scene file. The reality collector (later) can use web search and fetch and write only its notes file. The roleplay partner receives the scene brief only, never the answer key or technique names.
 
 ## Programming Standards
 

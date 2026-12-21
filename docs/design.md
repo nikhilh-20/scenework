@@ -45,6 +45,8 @@ flowchart TB
   end
   subgraph PS["Each session"]
     SC["Scheduler (script)"] --> SW["Scenario writer (subagent)"]
+    UQ["User's request<br/>(optional focus)"] --> FM["Focus matcher (subagent)"]
+    FM --> SC
     SW --> BK["Brief check (script)"]
     BK --> RP["Roleplay<br/>(main session + hooks)"]
     BK -.-> BC["Blind check (subagent, later)"]
@@ -61,7 +63,7 @@ flowchart TB
   RC -.-> SW
 ```
 
-Reading the diagram: the Ranker's output feeds the Scheduler. The profile also feeds the Scenario writer. After each graded scene, the Ideal writer shows a better version of the same conversation. The Reality collector feeds only the Scenario writer, never the Judge. The Judge grades against the cards only.
+Reading the diagram: the Ranker's output feeds the Scheduler. When the user asks for a situation, the Focus matcher narrows the Scheduler's pool to the cards that fit it. The profile also feeds the Scenario writer. After each graded scene, the Ideal writer shows a better version of the same conversation. The Reality collector feeds only the Scenario writer, never the Judge. The Judge grades against the cards only.
 
 ### Components
 
@@ -82,14 +84,21 @@ Reading the diagram: the Ranker's output feeds the Scheduler. The profile also f
 **Ranker (subagent).**
 - Dedupes and links related cards.
 - Scores cards against the user's profile and how central the technique is to the book.
-- Takes the top 10 to 15 and starts practice without asking the user anything.
+- Ranks every card (the primary card of every group), best first, and starts practice without asking the user anything. Practice goes through all of them over time; none is rotated out, and a card with relevance 0 is simply last.
 - Adapts later as the profile changes or the user struggles with particular techniques. An optional "not useful to me" button during practice is allowed but must not be required.
 
 **Profile.** A few questions asked once: work (the user's resume file, PDF or DOCX, plus who they deal with at work), daily life (with prompts: people they deal with, regular activities, situations that tend to be hard), and what the user wants to improve. The user removes contact details from the file before giving it.
 
-**Scheduler (script).** Picks the concept and the setting. Favors weak concepts and varies settings. Scenarios may be generated in batches ahead of time so sessions start quickly.
+**Scheduler (script).** Picks the concept and the setting. Varies settings. The concept comes from three tiers, in this order:
+1. Weak cards that are due: the latest score is below 2 and at least 2 other graded scenes have happened since that card's latest grade. The lowest mean of the last 3 scores comes first; ties go to the better-ranked card.
+2. Cards with no grade, in rank order.
+3. Every other card (weak but not due yet, and strong cards), practised longest ago first; ties go to the better-ranked card.
 
-**Scenario writer (subagent).** Produces a fixed scene brief:
+The card of the previous scene is skipped. A focus (below) narrows the pool to the cards that fit it, and the same rules pick among them. Scenarios may be generated in batches ahead of time so sessions start quickly.
+
+**Focus matcher (subagent).** When the user adds words after `/practice` (anything that is not a book path), this subagent reads the card files and the user's words and returns only the ids of the cards whose technique would help in that situation, best fit first, at most 10. It returns no technique names or reasons, because the main session plays the other person. A script checks the reply (exact keys, known ids, no repeats), maps each id to the primary card of its ranking group, puts them in practice order and writes `focus.json`. No match is reported to the user plainly. The user's words travel only in the matcher's reply file, never on a command line. One focus serves one scene: the next scene without a focus goes back to the usual order.
+
+**Scenario writer (subagent).** Reads the answer key, which also holds the user's focus words when there are any, and builds the scene around that situation, with the other person behaving as the focus describes. Produces a fixed scene brief:
 - role of the counterpart,
 - scene,
 - what the counterpart wants,
@@ -97,7 +106,7 @@ Reading the diagram: the Ranker's output feeds the Scheduler. The profile also f
 - gives ground if ...,
 - holds if ...,
 - leaves if ... (what would make this person end the conversation, in terms of their own time, patience and mood),
-- how they argue ... (plainly, or with the pressure tactics a real person in the situation would use, such as shifting blame, moral posturing, cutting in, ignoring points and repeating their position, or rambling that ends on it; and what makes them ease off),
+- how they argue ... (plainly, or with the pressure tactics a real person in the situation would use, such as shifting blame, moral posturing, cutting in, ignoring points and repeating their position, treating the matter as settled or giving an ultimatum, or rambling that ends on it; and what makes them ease off),
 - end conditions (deal, the other person leaves, or the user stops). There is no turn limit.
 
 Concessions depend on what would move a real person, not on whether the user performed a named technique. The answer key is kept separate from the roleplay partner.

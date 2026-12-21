@@ -95,9 +95,40 @@ def test_key_round_trip_and_strict_keys(data_dir):
     scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", ["earlier"])
     key = scene_state.load_key(data_dir, SLUG, SCENE)
     assert key == {"schema_version": 1, "scene_id": SCENE, "card": {"technique": "T"},
-                   "setting": "work", "previous_scenes": ["earlier"]}
+                   "setting": "work", "previous_scenes": ["earlier"], "focus": None}
     key["extra"] = 1
     storage.write_json_atomic(storage.scene_key_path(data_dir, SLUG, SCENE), key)
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_key(data_dir, SLUG, SCENE)
+
+
+def test_key_keeps_the_focus_text(data_dir):
+    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", [], "someone pushes back hard")
+    assert scene_state.load_key(data_dir, SLUG, SCENE)["focus"] == "someone pushes back hard"
+
+
+def test_a_key_written_before_the_focus_field_is_read_with_focus_null(data_dir):
+    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", ["earlier"])
+    path = storage.scene_key_path(data_dir, SLUG, SCENE)
+    old = json.loads(path.read_text())
+    del old["focus"]
+    storage.write_json_atomic(path, old)
+    assert scene_state.load_key(data_dir, SLUG, SCENE)["focus"] is None
+
+
+@pytest.mark.parametrize("focus", ["", "   ", 5, ["x"], True])
+def test_a_key_with_a_focus_that_is_not_text_or_null_is_damaged(data_dir, focus):
+    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", [], focus)
+    with pytest.raises(BookError, match="damaged"):
+        scene_state.load_key(data_dir, SLUG, SCENE)
+
+
+def test_a_key_with_a_missing_field_other_than_focus_is_damaged(data_dir):
+    scene_state.write_key(data_dir, SLUG, SCENE, {"technique": "T"}, "work", [])
+    path = storage.scene_key_path(data_dir, SLUG, SCENE)
+    saved = json.loads(path.read_text())
+    del saved["setting"]
+    storage.write_json_atomic(path, saved)
     with pytest.raises(BookError, match="damaged"):
         scene_state.load_key(data_dir, SLUG, SCENE)
 

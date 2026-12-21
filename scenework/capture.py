@@ -1,7 +1,7 @@
 """Saves the final message of a subagent to the file named in its task, word for word.
 
 The /practice skill ends every task for the book analyst, recall checker,
-ranker and judge with one line "Output file: <path>". When the subagent stops,
+ranker, focus matcher, judge and ideal writer with one line "Output file: <path>". When the subagent stops,
 the SubagentStop hook calls capture_output, which writes the subagent's final
 message to that path, so no model has to copy the answer. Because the path comes
 from a model's text, it is accepted only when it is one allowed file name, in the

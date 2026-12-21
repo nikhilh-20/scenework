@@ -108,6 +108,14 @@ def write_ranking_reply(data_dir, slug, attempt, groups):
     return write_raw(storage.raw_ranking_path(data_dir, slug, attempt), {"groups": groups})
 
 
+FOCUS_TEXT = "someone pushes back hard or gives me an ultimatum and I fold"
+
+
+def write_focus_reply(data_dir, slug, attempt, card_ids, focus=FOCUS_TEXT):
+    """Write raw/focus-aK.json holding a reply that names the given cards for the focus text."""
+    return write_raw(storage.raw_focus_path(data_dir, slug, attempt), {"focus": focus, "card_ids": list(card_ids)})
+
+
 # --- Books ready for scenes ------------------------------------------------------------------------------
 TECHNIQUES = {"c01-01": "Mirroring (echo)", "c01-02": "Labeling emotions", "c02-01": "Calibrated questions"}
 CARD_CHAPTERS = {1: ["c01-01", "c01-02"], 2: ["c02-01"]}

@@ -26,6 +26,9 @@ ALLOWED = [
 DENIED_SUBCOMMANDS = [
     f"{PREFIX} ranking check the-example-book 1",       # prints the active techniques
     f"{PREFIX} ranking reset the-example-book",
+    f"{PREFIX} focus check the-example-book 1",                 # a focus is asked for before a scene, never in one
+    f"{PREFIX} focus reset the-example-book",
+    f"{PREFIX} scene prepare the-example-book --focused",       # an option: a focused prepare runs before a scene
     f"{PREFIX} scene check-ideal {SCENE_ID} 1",                   # only used after the scene is finished
     f"{PREFIX} scene accept-ideal {SCENE_ID} 1",
     f"{PREFIX} cards check the-example-book 1 1",

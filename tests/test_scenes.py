@@ -80,20 +80,42 @@ def test_prepare_refuses_when_a_scene_is_active(book):
     assert scene_state.list_states(book, SLUG) == []
 
 
-def test_prepare_with_no_active_cards_is_an_error(book):
+def test_prepare_with_an_empty_ranking_is_an_error(book):
     ranking = json.loads(storage.ranking_path(book, SLUG).read_text())
-    ranking["active"] = []
+    ranking["groups"] = []
     storage.write_json_atomic(storage.ranking_path(book, SLUG), ranking)
     with pytest.raises(BookError, match="There are no techniques to practise for this book."):
         prepare(book)
 
 
-def test_a_damaged_ranking_active_list_is_an_error(book):
+def test_a_damaged_ranking_groups_list_is_an_error(book):
     ranking = json.loads(storage.ranking_path(book, SLUG).read_text())
-    ranking["active"] = "c01-01"
+    ranking["groups"] = "c01-01"
     storage.write_json_atomic(storage.ranking_path(book, SLUG), ranking)
     with pytest.raises(BookError, match="damaged"):
         prepare(book)
+
+
+def test_practice_card_ids_are_the_primary_of_every_group_in_stored_order(book):
+    assert scenes.practice_card_ids(book, SLUG) == ["c01-01", "c01-02", "c02-01"]
+
+
+def test_a_group_with_relevance_zero_is_in_the_pool(data_dir):
+    make_ranked_book(data_dir, SLUG)
+    ranking.reset_ranking(data_dir, SLUG)
+    write_ranking_reply(data_dir, SLUG, 1, [group("c01-01", centrality=5, relevance=5),
+                                            group("c01-02", centrality=5, relevance=0, quote=""),
+                                            group("c02-01", centrality=0, relevance=0, quote="")])
+    ranking.check_ranking(data_dir, SLUG, 1)
+    assert scenes.practice_card_ids(data_dir, SLUG) == ["c01-01", "c01-02", "c02-01"]
+
+
+def test_a_ranking_file_with_an_old_active_list_gives_the_full_pool(book):
+    saved = json.loads(storage.ranking_path(book, SLUG).read_text())
+    saved["active"] = ["c01-02"]
+    storage.write_json_atomic(storage.ranking_path(book, SLUG), saved)
+    assert scenes.practice_card_ids(book, SLUG) == ["c01-01", "c01-02", "c02-01"]
+    assert state_of(book, prepare(book)["scene_id"])["card_id"] == "c01-01"
 
 
 # --- prepare: what it writes and prints ----------------------------------------------------------------
@@ -115,7 +137,7 @@ def test_prepare_writes_the_key_with_the_full_card_and_the_setting(book):
     assert key["card"] == {"id": "c01-01", "chapter": 1, "technique": "Mirroring (echo)",
                            "when_to_use": "When c01-01 applies.", "how": "Do c01-01.",
                            "common_misuse": "Misusing c01-01.", "quote": card_quote("c01-01")}
-    assert key["setting"] == "work" and key["previous_scenes"] == []
+    assert key["setting"] == "work" and key["previous_scenes"] == [] and key["focus"] is None
 
 
 def test_prepare_writes_a_pending_state_and_the_pending_brief_file(book):
@@ -139,17 +161,29 @@ def test_the_first_scene_uses_the_top_ranked_card_and_the_next_skips_it(book):
     assert state_of(book, second)["card_id"] == "c01-02"
 
 
+def grade_cards(data_dir, *card_scores):
+    """Append one grade record per (card id, score) pair, oldest first, all in the work setting."""
+    for number, (card_id, score) in enumerate(card_scores, start=1):
+        history.append_record(data_dir, SLUG, "grade", {"scene_id": f"s2026010{number}-000000-aaaa",
+                                                        "card_id": card_id, "setting": "work", "score": score})
+
+
 def test_the_scheduler_uses_history_for_card_and_setting(book):
-    for number, (card_id, score) in enumerate([("c01-01", 3), ("c01-02", 0), ("c02-01", 3)], start=1):
-        history.append_record(book, SLUG, "grade", {"scene_id": f"s2026010{number}-000000-aaaa",
-                                                    "card_id": card_id, "setting": "work", "score": score})
+    # c01-02 is weak and two graded scenes came after it, so it is due before the ungraded cards.
+    grade_cards(book, ("c01-02", 0), ("c01-01", 3), ("c02-01", 3))
     state = state_of(book, prepare(book)["scene_id"])
     assert state["card_id"] == "c01-02" and state["setting"] == "daily_life"
 
 
+def test_a_weak_card_that_is_not_due_yet_waits_for_the_cards_without_a_grade(book):
+    grade_cards(book, ("c01-01", 3), ("c01-02", 0), ("c02-01", 3))      # one graded scene came after c01-02, so it is not due yet
+    state = state_of(book, prepare(book)["scene_id"])
+    assert state["card_id"] == "c01-01"
+
+
 def test_a_stale_card_in_the_ranking_but_missing_from_the_cards_is_an_error(book):
     ranking = json.loads(storage.ranking_path(book, SLUG).read_text())
-    ranking["active"] = ["c09-09"]
+    ranking["groups"][0]["primary"] = "c09-09"
     storage.write_json_atomic(storage.ranking_path(book, SLUG), ranking)
     with pytest.raises(BookError, match="c09-09 is not in the book's cards files"):
         prepare(book)
@@ -157,10 +191,16 @@ def test_a_stale_card_in_the_ranking_but_missing_from_the_cards_is_an_error(book
 
 # --- prepare: previous scenes and reuse ----------------------------------------------------------------
 
-def accepted_scene(data_dir, card_id, number, status="finished", text=None):
+def _find_card_text(data_dir, card_id):
+    """The full card with this id from the book's cards files."""
+    return scenes._find_card(data_dir, SLUG, card_id)
+
+
+def accepted_scene(data_dir, card_id, number, status="finished", text=None, focus=None):
     """Write a scene of the given card whose brief was accepted at some time."""
     scene_id = f"s2025010{number}-000000-aaaa"
     state = scene_state.create_state(data_dir, SLUG, scene_id, card_id, "work")
+    scene_state.write_key(data_dir, SLUG, scene_id, _find_card_text(data_dir, card_id), "work", [], focus)
     state["status"] = status
     scene_state.save_state(data_dir, state)
     write_brief(data_dir, SLUG, scene_id, good_brief(scene_id, scene=text or f"Earlier scene {number}."))
@@ -552,19 +592,21 @@ def test_abandon_of_an_unknown_scene_is_an_error(book):
         scenes.abandon_scene(book, "s20260101-000001-aaaa")
 
 
-# --- reuse only for cards that are still active ------------------------------------------------------------
+# --- reuse only for cards that are still in the ranking ----------------------------------------------------
 
-def set_active(data_dir, ids):
-    ranking = json.loads(storage.ranking_path(data_dir, SLUG).read_text())
-    ranking["active"] = ids
-    storage.write_json_atomic(storage.ranking_path(data_dir, SLUG), ranking)
+def set_ranking_primaries(data_dir, ids):
+    """Keep only the groups whose primary is in ids, in that order (a changed ranking)."""
+    saved = json.loads(storage.ranking_path(data_dir, SLUG).read_text())
+    by_primary = {g["primary"]: g for g in saved["groups"]}
+    saved["groups"] = [by_primary[card_id] for card_id in ids]
+    storage.write_json_atomic(storage.ranking_path(data_dir, SLUG), saved)
 
 
 @pytest.mark.parametrize("stage", ["pending", "ready"])
-def test_a_waiting_scene_whose_card_left_the_active_list_is_abandoned_and_a_new_one_made(book, stage):
+def test_a_waiting_scene_whose_card_left_the_ranking_is_abandoned_and_a_new_one_made(book, stage):
     old = ready_scene(book) if stage == "ready" else prepare(book)["scene_id"]
     assert state_of(book, old)["card_id"] == "c01-01"
-    set_active(book, ["c01-02", "c02-01"])
+    set_ranking_primaries(book, ["c01-02", "c02-01"])
     out = prepare(book)
     assert out["scene_id"] != old and out["status"] == "pending"
     assert state_of(book, old)["status"] == "abandoned"
@@ -574,24 +616,24 @@ def test_a_waiting_scene_whose_card_left_the_active_list_is_abandoned_and_a_new_
     assert (last["from"], last["to"]) == (stage, "abandoned")
 
 
-def test_a_waiting_scene_whose_card_is_still_active_is_reused(book):
+def test_a_waiting_scene_whose_card_is_still_in_the_ranking_is_reused(book):
     first = prepare(book)
-    set_active(book, ["c01-02", "c01-01"])
+    set_ranking_primaries(book, ["c01-02", "c01-01"])
     assert prepare(book) == first
 
 
 def test_every_waiting_scene_of_a_dropped_card_is_abandoned(book):
     older = accepted_scene(book, "c01-01", 1, status="pending")
     newer = accepted_scene(book, "c01-02", 2, status="ready")
-    set_active(book, ["c02-01"])
+    set_ranking_primaries(book, ["c02-01"])
     out = prepare(book)
     assert state_of(book, older)["status"] == "abandoned" and state_of(book, newer)["status"] == "abandoned"
     assert state_of(book, out["scene_id"])["card_id"] == "c02-01"
 
 
-def test_with_no_active_cards_nothing_is_abandoned(book):
+def test_with_an_empty_ranking_nothing_is_abandoned(book):
     first = prepare(book)["scene_id"]
-    set_active(book, [])
+    set_ranking_primaries(book, [])
     with pytest.raises(BookError, match="no techniques"):
         prepare(book)
     assert state_of(book, first)["status"] == "pending"
@@ -631,3 +673,213 @@ def test_an_accepted_brief_with_a_damaged_pending_file_still_makes_the_scene_rea
     assert brief_check.check_brief(book, scene_id) == {"status": "ok"}
     assert state_of(book, scene_id)["status"] == "ready"
     assert not storage.pending_brief_path(book).exists()
+
+
+# --- prepare with a focus ----------------------------------------------------------------------------------
+
+FOCUS_TEXT = "someone pushes back hard or gives me an ultimatum and I fold"
+
+
+def make_focus(data_dir, card_ids, text=FOCUS_TEXT, attempt=1):
+    """Write focus.json for these cards, as the focus check does.
+
+    The check itself is refused while a scene waits for its brief (pending_brief.json exists), so the
+    file is written directly. tests/test_focus.py covers the check.
+    """
+    storage.write_json_atomic(storage.focus_path(data_dir, SLUG), {
+        "schema_version": 1, "focus": text, "card_ids": list(card_ids)})
+
+
+def prepare_focused(data_dir):
+    return scenes.prepare_scene(data_dir, SLUG, focused=True)
+
+
+def test_a_focused_prepare_picks_among_the_focus_cards_and_stores_the_text_in_the_key(book):
+    make_focus(book, ["c01-02", "c02-01"])
+    out = prepare_focused(book)
+    assert state_of(book, out["scene_id"])["card_id"] == "c01-02"       # c01-01 is better ranked but not in the focus
+    assert key_of(book, out["scene_id"])["focus"] == FOCUS_TEXT
+    assert key_of(book, out["scene_id"])["card"]["id"] == "c01-02"
+
+
+def test_a_focused_prepare_prints_only_ids_paths_and_status(book):
+    make_focus(book, ["c01-02"])
+    out = prepare_focused(book)
+    assert set(out) == {"scene_id", "key_path", "brief_path", "status"} and out["status"] == "pending"
+    printed = json.dumps(out)
+    assert FOCUS_TEXT not in printed and "c01-02" not in printed.replace(out["scene_id"], "")
+    for technique in TECHNIQUES.values():
+        assert technique not in printed
+
+
+def test_a_focused_prepare_without_a_focus_file_is_an_error(book):
+    with pytest.raises(BookError, match="^There is no focus to practise. Ask for it again.$"):
+        prepare_focused(book)
+    assert scene_state.list_states(book, SLUG) == []
+
+
+def test_a_focus_file_with_a_card_that_left_the_ranking_is_an_error(book):
+    make_focus(book, ["c01-02", "c02-01"])
+    set_ranking_primaries(book, ["c01-01", "c01-02"])       # c02-01 dropped out (the profile hash still matches)
+    with pytest.raises(BookError, match="does not fit the ranking any more"):
+        prepare_focused(book)
+    assert scene_state.list_states(book, SLUG) == []
+
+
+def test_a_damaged_focus_file_is_an_error(book):
+    storage.write_json_atomic(storage.focus_path(book, SLUG), {"focus": FOCUS_TEXT})
+    with pytest.raises(BookError, match="damaged"):
+        prepare_focused(book)
+
+
+def test_the_focus_file_is_moved_to_superseded_once_the_scene_is_made(book):
+    make_focus(book, ["c01-02"])
+    out = prepare_focused(book)
+    assert not storage.focus_path(book, SLUG).exists()
+    [old] = (storage.book_dir(book, SLUG) / "superseded").glob("*focus.json")
+    assert json.loads(old.read_text())["focus"] == FOCUS_TEXT
+    record = [r for r in checks(book, "file_superseded") if r.get("scene_id") == out["scene_id"]][-1]
+    assert record["reason"] == "the focus was used for the scene"
+
+
+def test_a_second_focused_prepare_needs_a_new_focus(book):
+    make_focus(book, ["c01-02"])
+    prepare_focused(book)
+    with pytest.raises(BookError, match="no focus to practise"):
+        prepare_focused(book)
+
+
+def test_the_prepared_record_says_whether_the_scene_was_focused(book):
+    make_focus(book, ["c01-02"])
+    prepare_focused(book)
+    assert checks(book, "scene_prepared")[-1]["focused"] is True
+    scene_state.transition(book, state_of(book, scene_state.list_states(book, SLUG)[-1]["scene_id"]), "abandoned")
+    prepare(book)
+    assert checks(book, "scene_prepared")[-1]["focused"] is False
+
+
+def test_a_prepare_without_the_flag_ignores_and_supersedes_a_leftover_focus(book):
+    make_focus(book, ["c02-01"])
+    out = prepare(book)
+    assert state_of(book, out["scene_id"])["card_id"] == "c01-01"       # the top card, not the focus card
+    assert key_of(book, out["scene_id"])["focus"] is None
+    assert not storage.focus_path(book, SLUG).exists()
+    record = [r for r in checks(book, "file_superseded") if r.get("scene_id") == out["scene_id"]][-1]
+    assert record["reason"] == "the focus was not asked for"
+
+
+def test_a_prepare_that_fails_leaves_the_focus_file_alone(book):
+    make_focus(book, ["c01-02"])
+    scene_state.write_active(book, "s20260101-000001-aaaa", SLUG)
+    with pytest.raises(BookError, match="already in progress"):
+        prepare_focused(book)
+    assert storage.focus_path(book, SLUG).exists()
+
+
+def test_the_focused_pick_follows_the_scheduler_rules_inside_the_focus_cards(book):
+    # c01-01 and c01-02 are in the focus. c01-02 was graded, c01-01 was not: the ungraded card comes first.
+    grade_cards(book, ("c01-02", 3))
+    make_focus(book, ["c01-01", "c01-02"])
+    assert state_of(book, prepare_focused(book)["scene_id"])["card_id"] == "c01-01"
+
+
+def test_the_card_of_the_previous_scene_is_skipped_inside_a_focus(book):
+    accepted_scene(book, "c01-01", 1, status="finished")
+    make_focus(book, ["c01-01", "c01-02"])
+    assert state_of(book, prepare_focused(book)["scene_id"])["card_id"] == "c01-02"
+
+
+def test_a_focus_with_one_card_uses_it_even_if_it_was_the_last(book):
+    accepted_scene(book, "c01-01", 1, status="finished")
+    make_focus(book, ["c01-01"])
+    assert state_of(book, prepare_focused(book)["scene_id"])["card_id"] == "c01-01"
+
+
+# --- reuse of a waiting scene depends on the focus ---------------------------------------------------------
+
+@pytest.mark.parametrize("stage", ["pending", "ready"])
+def test_a_waiting_scene_without_a_focus_is_abandoned_by_a_focused_prepare(book, stage):
+    old = ready_scene(book) if stage == "ready" else prepare(book)["scene_id"]
+    make_focus(book, ["c01-01"])                  # the same card as the waiting scene, but a focus is asked for
+    out = prepare_focused(book)
+    assert out["scene_id"] != old and out["status"] == "pending"
+    assert state_of(book, old)["status"] == "abandoned"
+    assert key_of(book, out["scene_id"])["focus"] == FOCUS_TEXT
+
+
+@pytest.mark.parametrize("stage", ["pending", "ready"])
+def test_a_waiting_focused_scene_is_abandoned_by_a_prepare_without_a_focus(book, stage):
+    make_focus(book, ["c01-01"])
+    first = prepare_focused(book)["scene_id"]
+    if stage == "ready":
+        write_brief(book, SLUG, first, good_brief(first))
+        assert brief_check.check_brief(book, first) == {"status": "ok"}
+    out = prepare(book)
+    assert out["scene_id"] != first and state_of(book, first)["status"] == "abandoned"
+    assert key_of(book, out["scene_id"])["focus"] is None
+
+
+def test_a_waiting_scene_with_a_different_focus_text_is_abandoned(book):
+    make_focus(book, ["c01-01"], text="first situation")
+    first = prepare_focused(book)["scene_id"]
+    make_focus(book, ["c01-01"], text="second situation", attempt=2)
+    out = prepare_focused(book)
+    assert out["scene_id"] != first and state_of(book, first)["status"] == "abandoned"
+    assert key_of(book, out["scene_id"])["focus"] == "second situation"
+
+
+def test_a_waiting_scene_with_the_same_focus_text_is_reused(book):
+    make_focus(book, ["c01-01"])
+    first = prepare_focused(book)
+    make_focus(book, ["c01-01"], attempt=2)
+    assert prepare_focused(book) == first
+    assert len(scene_state.list_states(book, SLUG)) == 1
+    assert not storage.focus_path(book, SLUG).exists()          # the focus is used up also when the scene is reused
+
+
+def test_a_ready_scene_with_the_same_focus_is_reused_unchanged(book):
+    make_focus(book, ["c01-01"])
+    first = prepare_focused(book)["scene_id"]
+    write_brief(book, SLUG, first, good_brief(first))
+    assert brief_check.check_brief(book, first) == {"status": "ok"}
+    make_focus(book, ["c01-01"], attempt=2)
+    out = prepare_focused(book)
+    assert out["scene_id"] == first and out["status"] == "ready"
+    assert state_of(book, first)["status"] == "ready"
+
+
+def test_a_waiting_scene_whose_card_is_not_among_the_focus_cards_is_abandoned(book):
+    make_focus(book, ["c01-01"])
+    first = prepare_focused(book)["scene_id"]
+    make_focus(book, ["c01-02"], attempt=2)         # the same text, other cards
+    out = prepare_focused(book)
+    assert out["scene_id"] != first and state_of(book, first)["status"] == "abandoned"
+    assert state_of(book, out["scene_id"])["card_id"] == "c01-02"
+
+
+def test_a_waiting_unfocused_scene_is_reused_by_a_prepare_without_the_flag(book):
+    first = prepare(book)
+    assert prepare(book) == first
+
+
+def test_a_waiting_scene_with_an_old_key_without_a_focus_field_counts_as_unfocused(book):
+    first = prepare(book)["scene_id"]
+    path = storage.scene_key_path(book, SLUG, first)
+    old = json.loads(path.read_text())
+    del old["focus"]
+    storage.write_json_atomic(path, old)
+    assert prepare(book)["scene_id"] == first
+    make_focus(book, ["c01-01"])
+    assert prepare_focused(book)["scene_id"] != first
+    assert state_of(book, first)["status"] == "abandoned"
+
+
+def test_the_old_key_without_a_focus_field_is_not_changed_by_reuse(book):
+    first = prepare(book)["scene_id"]
+    path = storage.scene_key_path(book, SLUG, first)
+    old = json.loads(path.read_text())
+    del old["focus"]
+    storage.write_json_atomic(path, old)
+    before = path.read_text()
+    prepare(book)
+    assert path.read_text() == before

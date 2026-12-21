@@ -71,8 +71,8 @@ def test_ranking_check_accepted_prints_one_json_line(book, capsys):
     write_ranking_reply(book, SLUG, 1, [group("c01-01", ["c01-02"])])
     code, out, err = run(capsys, "ranking", "check", SLUG, "1", *data_arg(book))
     assert code == 0 and err == "" and out.count("\n") == 1
-    assert json.loads(out) == {"status": "accepted", "attempt": 1, "active": ["c01-01"],
-                               "active_techniques": ["Technique c01-01"], "problems": []}
+    assert json.loads(out) == {"status": "accepted", "attempt": 1, "practice_order": ["Technique c01-01"],
+                               "problems": []}
 
 
 def test_ranking_retry_is_a_normal_result_with_exit_zero(book, capsys):

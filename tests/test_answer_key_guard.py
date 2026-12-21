@@ -14,6 +14,8 @@ PROTECTED = [
     "books/demo/raw/analyst-01-a1.json",
     "books/demo/raw/grade-%s-a1.json" % SCENE,
     "books/demo/ranking.json",
+    "books/demo/focus.json",
+    "books/demo/raw/focus-a1.json",
     "books/demo/scenes/%s.key.json" % SCENE,
     "books/demo/scenes/%s.grade.json" % SCENE,
     "books/demo/scenes/%s.ideal.json" % SCENE,
@@ -68,7 +70,8 @@ def test_other_agents_are_treated_like_the_main_session(data_dir, agent):
 
 
 def test_the_listed_agents_are_exactly_the_ones_in_the_design():
-    assert config.KEY_READER_AGENTS == {"judge", "scenario-writer", "ideal-writer", "ranker", "recall-checker"}
+    assert config.KEY_READER_AGENTS == {"judge", "scenario-writer", "ideal-writer", "focus-matcher", "ranker",
+                                         "recall-checker"}
 
 
 @pytest.mark.parametrize("relative", NOT_PROTECTED)

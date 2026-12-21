@@ -44,7 +44,7 @@ def checks(data_dir):
 
 @pytest.mark.parametrize("agent,name", [
     ("book-analyst", "analyst-02-a1.json"), ("recall-checker", "recall-02.json"),
-    ("ranker", "ranking-a3.json"), ("judge", f"grade-{SCENE}-a2.json"),
+    ("ranker", "ranking-a3.json"), ("focus-matcher", "focus-a2.json"), ("judge", f"grade-{SCENE}-a2.json"),
     ("judge", f"ideal-grade-{SCENE}-a2.json"), ("ideal-writer", f"ideal-{SCENE}-a3.json")])
 def test_each_agent_type_saves_its_own_file_name_word_for_word(book, tmp_path, agent, name):
     message = "  exact text \n with spaces  \n"
@@ -66,6 +66,10 @@ def test_each_agent_type_saves_its_own_file_name_word_for_word(book, tmp_path, a
     ("ideal-writer", f"ideal-{SCENE}-a1.transcript.jsonl"), ("ideal-writer", f"ideal-{SCENE}-a10.json"),
     ("ideal-writer", f"ideal-{SCENE}-a0.json"), ("ideal-writer", "ideal-s1-a1.json"),
     ("ideal-writer", "analyst-02-a1.json"), ("ranker", f"ideal-{SCENE}-a1.json"),
+    # The focus matcher can write only focus-aK.json (K from 1 to 9), and no other agent can write that name.
+    ("focus-matcher", "ranking-a1.json"), ("focus-matcher", "focus-a0.json"), ("focus-matcher", "focus-a10.json"),
+    ("focus-matcher", "focus-a1.json.bak"), ("focus-matcher", "focus.json"), ("focus-matcher", f"grade-{SCENE}-a1.json"),
+    ("ranker", "focus-a1.json"), ("judge", "focus-a1.json"), ("ideal-writer", "focus-a1.json"),
     ("book-analyst", f"ideal-{SCENE}-a1.json")])
 def test_a_name_that_is_not_allowed_for_the_agent_is_refused(book, tmp_path, agent, name):
     assert capture.capture_output(hook(tmp_path, agent, task(raw(book, name))), book) is False

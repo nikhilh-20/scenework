@@ -2,11 +2,14 @@
 
 prepare picks the card and the setting and writes the answer key, but it
 prints only ids and paths: the main session plays the other person and must
-not see the card. The brief is checked by brief_check.py.
+not see the card. The brief is checked by brief_check.py. A scene prepared
+with a focus picks its card among the cards that fit the focus, and the key
+holds the user's words so that the scenario writer can build the scene around them.
 """
 import logging
 
-from scenework import checklog, config, history, profile, ranking, scene_state, scheduler, storage, transcript
+from scenework import (checklog, config, focus, history, profile, ranking, scene_state, scheduler, storage,
+                       transcript)
 from scenework.errors import BookError
 
 logger = logging.getLogger(__name__)
@@ -19,11 +22,7 @@ def _require_book_ready(data_dir, slug):
     storage.read_book_manifest(data_dir, slug)
     if not profile.is_valid(data_dir):
         raise BookError("The profile is missing or not valid.")
-    state = ranking.ranking_state(data_dir, slug)
-    if state == config.RANKING_STATUS_MISSING:
-        raise BookError("The ranking for this book is missing.")
-    if state == config.RANKING_STATUS_STALE:
-        raise BookError("The ranking for this book is out of date because the profile or the cards changed.")
+    ranking.require_current(data_dir, slug)
 
 
 def _require_no_active_scene(data_dir):
@@ -32,13 +31,14 @@ def _require_no_active_scene(data_dir):
         raise BookError("A scene is already in progress.")
 
 
-def active_card_ids(data_dir, slug):
-    """The card ids chosen for practice, in rank order, from ranking.json."""
-    saved = storage.read_json(storage.ranking_path(data_dir, slug))
-    active = saved.get("active") if isinstance(saved, dict) else None
-    if not isinstance(active, list):
-        raise BookError(f"A saved file is damaged: {storage.ranking_path(data_dir, slug)}.")
-    return active
+def practice_card_ids(data_dir, slug):
+    """The card ids practice goes through, best first: the primary card of every group in ranking.json.
+
+    Every group counts, also one with relevance 0, so the whole book is practised over time. A
+    ranking.json written before that change also has an "active" list; it is ignored (see
+    ranking.read_groups).
+    """
+    return [group["primary"] for group in ranking.read_groups(data_dir, slug)]
 
 
 def _find_card(data_dir, slug, card_id):
@@ -72,17 +72,21 @@ def _previous_scene_texts(data_dir, slug, card_id, states):
     return texts
 
 
-def _create_scene(data_dir, slug, states, active):
-    """Pick a card (from the active card ids) and a setting, write the key and the state file, and return the new state."""
-    card_id = scheduler.pick_card(active, history.effective_grades(data_dir, slug), _last_card_id(states))
+def _create_scene(data_dir, slug, states, pool, focus_text):
+    """Pick a card (from the pool of card ids) and a setting, write the key and the state file, and return the new state.
+
+    focus_text is the user's words for the situation to practise, or None; it goes into the key.
+    """
+    card_id = scheduler.pick_card(pool, history.effective_grades(data_dir, slug), _last_card_id(states))
     setting = scheduler.pick_setting(card_id, history.practised_scenes(data_dir, slug))
     scene_id = scene_state.new_scene_id()
     scene_state.write_key(data_dir, slug, scene_id, _find_card(data_dir, slug, card_id), setting,
-                          _previous_scene_texts(data_dir, slug, card_id, states))
+                          _previous_scene_texts(data_dir, slug, card_id, states), focus_text)
     state = scene_state.create_state(data_dir, slug, scene_id, card_id, setting)
     checklog.log_check(data_dir, slug, config.CHECK_SCENE_PREPARED, scene_id=scene_id,
-                       card_id=card_id, setting=setting)
-    logger.debug("prepared scene %s for card %s in %s", scene_id, card_id, setting)
+                       card_id=card_id, setting=setting, focused=focus_text is not None)
+    logger.debug("prepared scene %s for card %s in %s (focused: %s)", scene_id, card_id, setting,
+                 focus_text is not None)
     return state
 
 
@@ -104,24 +108,53 @@ def _abandon(data_dir, state):
     scene_state.clear_pending_brief(data_dir, state["slug"], state["scene_id"])
 
 
-def _waiting_states(data_dir, states, active):
+def _still_wanted(data_dir, state, pool, focus_text):
+    """True if a waiting scene fits this call: its card is in the pool and its key has the same focus."""
+    if state["card_id"] not in pool:
+        logger.debug("scene %s: card %s is not in the pool of this call", state["scene_id"], state["card_id"])
+        return False
+    key_focus = scene_state.load_key(data_dir, state["slug"], state["scene_id"])["focus"]
+    if key_focus != focus_text:
+        logger.debug("scene %s was prepared for another focus", state["scene_id"])
+        return False
+    return True
+
+
+def _waiting_states(data_dir, states, pool, focus_text):
     """The scenes of the book that are waiting for a brief or have an unplayed brief, oldest first.
 
-    A waiting scene whose card is no longer in the ranking's active list is
-    abandoned and left out: a changed ranking may have dropped its card, and
-    the scene must not be played for a card that is no longer practised.
+    A waiting scene that does not fit this call is abandoned and left out: its
+    card may no longer be in the ranking (or, for a focused call, not among the
+    cards that fit the focus), or it was prepared for another focus (or none).
+    The scene must not be played for a card or a situation that was not asked for.
     """
     waiting = []
     for state in states:
         if state["status"] not in _REUSABLE_STATUSES:
             continue
-        if state["card_id"] in active:
+        if _still_wanted(data_dir, state, pool, focus_text):
             waiting.append(state)
         else:
-            logger.debug("scene %s: card %s is no longer active; abandoning the scene",
-                         state["scene_id"], state["card_id"])
             _abandon(data_dir, state)
     return waiting
+
+
+def _pool_and_focus(data_dir, slug, focused):
+    """The card ids this call picks from (best first) and the focus text (None when not focused).
+
+    Without a focus the pool is every card in the ranking. With one, focus.json must
+    exist, and the pool is its cards, each of which must still be in the ranking.
+    """
+    practice_ids = practice_card_ids(data_dir, slug)
+    if not focused:
+        return practice_ids, None
+    saved = focus.load_focus(data_dir, slug)
+    if saved is None:
+        raise BookError(config.FOCUS_MISSING_MESSAGE)
+    if not set(saved["card_ids"]) <= set(practice_ids):
+        logger.debug("focus cards %s are not all in the ranking", saved["card_ids"])
+        raise BookError(config.FOCUS_OUT_OF_DATE_MESSAGE)
+    return saved["card_ids"], saved["focus"]
 
 
 def _prepare_output(data_dir, state):
@@ -134,33 +167,54 @@ def _prepare_output(data_dir, state):
             "status": state["status"]}
 
 
-def prepare_scene(data_dir, slug):
+def _retire_focus(data_dir, slug, scene_id, focused):
+    """Move focus.json out of the way (logged): a used focus has served its one scene, and a focus that
+    this call did not ask for must not be picked up by a later call."""
+    reason = "the focus was used for the scene" if focused else "the focus was not asked for"
+    focus.supersede_focus(data_dir, slug, scene_id=scene_id, reason=reason)
+
+
+def _make_or_reuse_scene(data_dir, slug, pool, focus_text):
+    """The scene prepare works on: the newest waiting scene that fits this call, or a new one.
+
+    A reused "pending" scene gets a fresh start for its brief file.
+    """
+    states = scene_state.list_states(data_dir, slug)
+    waiting = _waiting_states(data_dir, states, pool, focus_text)
+    if not waiting:
+        return _create_scene(data_dir, slug, states, pool, focus_text)
+    state = waiting[-1]
+    if state["status"] == config.SCENE_PENDING:
+        _clear_stale_brief(data_dir, state)
+    return state
+
+
+def prepare_scene(data_dir, slug, focused=False):
     """Prepare the next scene of the book and return its id, the paths of its key and brief, and its status.
 
     The book needs a valid profile and a current ranking, and no other scene
-    may be active. A scene of this book that is still waiting for its brief,
-    or whose brief is accepted but not played, is reused instead of making a
-    new one, if its card is still in the ranking's active list (otherwise it
+    may be active. With focused=True the card is picked among the cards of
+    focus.json, which must exist; otherwise among every card of the ranking.
+    A scene of this book that is still waiting for its brief, or whose brief
+    is accepted but not played, is reused instead of making a new one, if its
+    card is in this call's pool and its key has this call's focus (otherwise it
     is abandoned). A reused "ready" scene is left as it is (status "ready":
     no new brief is needed). A new or reused "pending" scene gets
     pending_brief.json, which lets the scenario writer write its brief.
+    One focus serves one scene: afterwards focus.json is moved to superseded/,
+    and a focus.json left over from an earlier request is moved away too when
+    this call is not focused.
     """
     _require_book_ready(data_dir, slug)
     _require_no_active_scene(data_dir)
-    active = active_card_ids(data_dir, slug)
-    if not active:
+    pool, focus_text = _pool_and_focus(data_dir, slug, focused)
+    if not pool:
         raise BookError(config.NO_TECHNIQUES_MESSAGE)
-    states = scene_state.list_states(data_dir, slug)
-    waiting = _waiting_states(data_dir, states, active)
-    if waiting:
-        state = waiting[-1]
-        if state["status"] == config.SCENE_PENDING:
-            _clear_stale_brief(data_dir, state)
-    else:
-        state = _create_scene(data_dir, slug, states, active)
+    state = _make_or_reuse_scene(data_dir, slug, pool, focus_text)
     output = _prepare_output(data_dir, state)
     if state["status"] == config.SCENE_PENDING:
         scene_state.write_pending_brief(data_dir, state["scene_id"], output["brief_path"])
+    _retire_focus(data_dir, slug, state["scene_id"], focused)
     return output
 
 

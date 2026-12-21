@@ -13,10 +13,12 @@ from scenework.errors import BookError, SchemaError
 logger = logging.getLogger(__name__)
 
 
-def _result(status, attempt, active, active_techniques, problems):
-    """The result dict that the command prints and the skill reads."""
-    return {"status": status, "attempt": attempt, "active": active,
-            "active_techniques": active_techniques, "problems": problems}
+def _result(status, attempt, practice_order, problems):
+    """The result dict that the command prints and the skill reads.
+
+    practice_order holds the technique names of every group's primary card, best first.
+    """
+    return {"status": status, "attempt": attempt, "practice_order": practice_order, "problems": problems}
 
 
 def _log_check(data_dir, slug, check, attempt, **fields):
@@ -64,26 +66,25 @@ def _ranked_groups(groups):
     return sorted(scored, key=lambda g: (-g["score"], -g["relevance"], g["primary"]))
 
 
-def _active_ids(ranked_groups):
-    """Primary ids of the best ACTIVE_CARD_COUNT groups. A group with relevance 0 is never active."""
-    relevant = [group["primary"] for group in ranked_groups if group["relevance"] > 0]
-    return relevant[:config.ACTIVE_CARD_COUNT]
-
-
 def _accept(data_dir, slug, attempt, groups, techniques):
-    """Write ranking.json from a valid reply, superseding any earlier one."""
+    """Write ranking.json from a valid reply, superseding any earlier one.
+
+    Practice goes through the primary card of every group, so no card is left out
+    of the ranking file; a group with relevance 0 is simply last. ranking.json
+    holds the groups best first and nothing else about the order.
+    """
     ranked = _ranked_groups(groups)
-    active = _active_ids(ranked)
+    practice_ids = [group["primary"] for group in ranked]
     _supersede_and_log(data_dir, slug, attempt, [storage.ranking_path(data_dir, slug)])
     storage.write_json_atomic(storage.ranking_path(data_dir, slug), {
         "schema_version": config.SCHEMA_VERSION,
         "profile_sha256": profile.profile_sha256(data_dir),
         "cards_sha256": _cards_sha256(data_dir, slug),
-        "groups": ranked, "active": active})
+        "groups": ranked})
     _log_check(data_dir, slug, config.CHECK_RANKING_RESULT, attempt, status=config.STATUS_ACCEPTED,
-               groups=len(ranked), active=active, problems=[])
-    logger.debug("ranking attempt %d accepted: %d groups, %d active", attempt, len(ranked), len(active))
-    return _result(config.STATUS_ACCEPTED, attempt, active, [techniques[card_id] for card_id in active], [])
+               groups=len(ranked), practice_order=practice_ids, problems=[])
+    logger.debug("ranking attempt %d accepted: %d groups in the practice order", attempt, len(ranked))
+    return _result(config.STATUS_ACCEPTED, attempt, [techniques[card_id] for card_id in practice_ids], [])
 
 
 def _reject(data_dir, slug, attempt, error):
@@ -97,9 +98,9 @@ def _reject(data_dir, slug, attempt, error):
     status = config.STATUS_FAILED if attempt >= config.MAX_RANKER_ATTEMPTS else config.STATUS_RETRY
     _supersede_and_log(data_dir, slug, attempt, [storage.ranking_path(data_dir, slug)])
     _log_check(data_dir, slug, config.CHECK_RANKING_RESULT, attempt, status=status, groups=0,
-               active=[], problems=error.problems)
+               practice_order=[], problems=error.problems)
     logger.debug("ranking attempt %d: %s, %d problems", attempt, status, len(error.problems))
-    return _result(status, attempt, [], [], error.problems)
+    return _result(status, attempt, [], error.problems)
 
 
 def check_ranking(data_dir, slug, attempt):
@@ -110,7 +111,7 @@ def check_ranking(data_dir, slug, attempt):
     "failed" there is no ranking.json. A missing or invalid profile or a book
     without cards is a BookError, because the ranker cannot be blamed for it.
     So is a call while a practice scene is in play: the result lists the
-    active techniques, which the main session must not see.
+    techniques in practice order, which the main session must not see.
     """
     if scene_state.scene_in_play(data_dir):
         raise BookError(config.NOT_DURING_SCENE_MESSAGE)
@@ -153,3 +154,35 @@ def ranking_state(data_dir, slug):
     state = config.RANKING_STATUS_CURRENT if current else config.RANKING_STATUS_STALE
     logger.debug("ranking of %s is %s", slug, state)
     return state
+
+
+def require_current(data_dir, slug):
+    """The ranking of the book must exist and be current; otherwise a BookError says which is wrong."""
+    state = ranking_state(data_dir, slug)
+    if state == config.RANKING_STATUS_MISSING:
+        raise BookError("The ranking for this book is missing.")
+    if state == config.RANKING_STATUS_STALE:
+        raise BookError("The ranking for this book is out of date because the profile or the cards changed.")
+
+
+def _usable_group(group):
+    """A stored group has a primary id (text) and a list of duplicate ids (all text)."""
+    return (isinstance(group, dict) and isinstance(group.get("primary"), str)
+            and isinstance(group.get("duplicates"), list)
+            and all(isinstance(card_id, str) for card_id in group["duplicates"]))
+
+
+def read_groups(data_dir, slug):
+    """The groups of ranking.json, best first. A file that is not an object with a list of groups is a BookError.
+
+    A ranking.json written before the whole book was practised also has an "active"
+    list. It is a known, old field and is ignored: the practice order is the order
+    of "groups", and "groups" has every card.
+    """
+    path = storage.ranking_path(data_dir, slug)
+    saved = storage.read_json(path)
+    groups = saved.get("groups") if isinstance(saved, dict) else None
+    if not isinstance(groups, list) or not all(_usable_group(group) for group in groups):
+        logger.debug("ranking file %s has no usable list of groups", path)
+        raise BookError(f"A saved file is damaged: {path}.")
+    return groups

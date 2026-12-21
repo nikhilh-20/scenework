@@ -190,7 +190,6 @@ RANKING_JSON_NAME = "ranking" + JSON_FILE_SUFFIX
 RAW_RANKING_NAME_FORMAT = "ranking-a{attempt}" + JSON_FILE_SUFFIX
 RAW_RANKING_NAME_PATTERN = "ranking-a*" + JSON_FILE_SUFFIX
 MAX_RANKER_ATTEMPTS = 3
-ACTIVE_CARD_COUNT = 12
 RANKING_KEYS = frozenset({"groups"})
 GROUP_KEYS = frozenset({"primary", "duplicates", "related", "centrality", "relevance",
                         "profile_quote", "reason"})
@@ -206,6 +205,24 @@ CHECK_RANKING_RESULT = "ranking_result"
 RANKING_REJECTED_MESSAGE = ("The ranker's answer was rejected on every attempt. "
                             "The reasons are in " + CHECKS_LOG_NAME + ".")
 NO_CARDS_MESSAGE = "There are no cards to rank."
+
+# --- Focus: the situation the user asks to practise (data/books/<slug>/focus.json) ---------
+# The focus matcher names the cards that fit the user's words; the check keeps only the primary card
+# of each ranking group and writes focus.json. One focus serves one scene.
+FOCUS_JSON_NAME = "focus" + JSON_FILE_SUFFIX
+RAW_FOCUS_NAME_FORMAT = "focus-a{attempt}" + JSON_FILE_SUFFIX
+RAW_FOCUS_NAME_PATTERN = "focus-a*" + JSON_FILE_SUFFIX
+MAX_FOCUS_ATTEMPTS = 3
+FOCUS_MAX_CHARS = 400
+FOCUS_MAX_CARDS = 10
+FOCUS_KEYS = frozenset({"focus", "card_ids"})
+# The fields of focus.json: the matcher's two fields and the schema version.
+FOCUS_FILE_KEYS = frozenset({"schema_version", *FOCUS_KEYS})
+STATUS_NO_MATCH = "no_match"
+CHECK_FOCUS_PROBLEM = "focus_problem"
+CHECK_FOCUS_RESULT = "focus_result"
+FOCUS_MISSING_MESSAGE = "There is no focus to practise. Ask for it again."
+FOCUS_OUT_OF_DATE_MESSAGE = "The focus does not fit the ranking any more. Ask for it again."
 
 # --- History of practice (data/books/<slug>/history.jsonl) -----------------
 HISTORY_LOG_NAME = "history.jsonl"
@@ -226,6 +243,8 @@ GRADE_SCORE_MAX = 3
 # --- Scheduler -------------------------------------------------------------
 # A card whose latest score is below WEAK_SCORE is weak and is practised again soon.
 WEAK_SCORE = 2
+# A weak card comes back only after at least this many other graded scenes since its latest grade.
+WEAK_REPEAT_GAP = 2
 # How many of a card's latest scores are averaged to order weak cards.
 RECENT_GRADES = 3
 # The places a scene can be set in. The names are also the profile answers that describe them.
@@ -257,7 +276,10 @@ SCENE_STATUSES = frozenset({SCENE_PENDING, SCENE_READY, SCENE_PLAYING, SCENE_END
 SCENE_BRIEF_ACCEPTED_STATUSES = frozenset({SCENE_READY, SCENE_PLAYING, SCENE_ENDED, SCENE_FINISHED})
 SCENE_STATE_KEYS = frozenset({"scene_id", "slug", "card_id", "setting", "status", "brief_attempts",
                               "created", "updated"})
-SCENE_KEY_KEYS = frozenset({"schema_version", "scene_id", "card", "setting", "previous_scenes"})
+# "focus" is the user's own words for the situation to practise, or null. An answer key written before the
+# field existed has the other set of keys and is read with focus null.
+SCENE_KEY_KEYS = frozenset({"schema_version", "scene_id", "card", "setting", "previous_scenes", "focus"})
+SCENE_KEY_KEYS_WITHOUT_FOCUS = SCENE_KEY_KEYS - {"focus"}
 # session_id is the Claude Code session that started the scene (null when it could not be read).
 # An active scene file written before the field existed has the other set of keys and is read as null.
 ACTIVE_SCENE_KEYS = frozenset({"scene_id", "slug", "turn", "status", "end_reason", "session_id"})
@@ -286,17 +308,20 @@ CHECK_BRIEF_RESULT = "brief_result"
 # --- Guards run by Claude Code hooks ---------------------------------------
 SCENE_WRITER_AGENT = "scenario-writer"
 IDEAL_WRITER_AGENT = "ideal-writer"
-# Agents that may read the answer key. The ideal writer reads the key and the grade file.
-KEY_READER_AGENTS = frozenset({"judge", SCENE_WRITER_AGENT, IDEAL_WRITER_AGENT, "ranker", "recall-checker"})
+FOCUS_MATCHER_AGENT = "focus-matcher"
+# Agents that may read the answer key. The ideal writer reads the key and the grade file. The focus
+# matcher reads the cards (a protected folder); it runs before a scene is prepared, never during one.
+KEY_READER_AGENTS = frozenset({"judge", SCENE_WRITER_AGENT, IDEAL_WRITER_AGENT, FOCUS_MATCHER_AGENT,
+                               "ranker", "recall-checker"})
 # While a scene is in play (data/active_scene.json or data/pending_brief.json exists) a
 # caller that is not a key reader may read nothing inside the data folder. Otherwise it
 # may not read the files below, which hold the answer key or reveal the technique:
 # cards, raw agent replies, older copies of both, the ranking, the recall results, the
-# check log (technique names and quotes), the history (card ids), and each scene's
+# check log (technique names and quotes), the focus file (card ids), the history (card ids), and each scene's
 # state file (card id), key file, grade file and ideal conversation file (its notes name
 # the technique).
 PROTECTED_BOOK_DIRS = frozenset({CARDS_DIR_NAME, RAW_DIR_NAME, SUPERSEDED_DIR_NAME, RECALL_DIR_NAME})
-PROTECTED_BOOK_FILES = frozenset({RANKING_JSON_NAME, CHECKS_LOG_NAME, HISTORY_LOG_NAME})
+PROTECTED_BOOK_FILES = frozenset({RANKING_JSON_NAME, FOCUS_JSON_NAME, CHECKS_LOG_NAME, HISTORY_LOG_NAME})
 SCENE_GRADE_SUFFIX = ".grade.json"
 SCENE_IDEAL_SUFFIX = ".ideal.json"
 PROTECTED_SCENE_SUFFIXES = (SCENE_KEY_SUFFIX, SCENE_GRADE_SUFFIX, SCENE_IDEAL_SUFFIX, SCENE_STATE_SUFFIX)
@@ -307,7 +332,7 @@ ALLOWED_SCENE_COMMAND_PATTERN = r"\.venv/bin/python -m scenework [A-Za-z0-9 _./-
 # The command is split on single spaces. These are its first three words.
 SCENE_COMMAND_PREFIX = (".venv/bin/python", "-m", "scenework")
 # While a scene is in play only these (group, subcommand) pairs may run. Every other
-# command could print the answer key (ranking check prints the active techniques) or
+# command could print the answer key (ranking check prints the practice order) or
 # change files the scene depends on. The scene finish, grade, overrule and undo
 # commands are allowed because they refuse to run while a scene is in play.
 # The scene check-ideal and accept-ideal commands are not listed: they run after
@@ -389,6 +414,7 @@ CAPTURE_AGENT_PATTERNS = {
     "book-analyst": r"analyst-[0-9]{2}-a[1-9]\.json",
     "recall-checker": r"recall-[0-9]{2}\.json",
     "ranker": r"ranking-a[1-9]\.json",
+    FOCUS_MATCHER_AGENT: r"focus-a[1-9]\.json",
     "judge": r"(grade|ideal-grade)-" + SCENE_ID_BODY + r"-a[1-9]\.json",
     IDEAL_WRITER_AGENT: r"ideal-" + SCENE_ID_BODY + r"-a[1-9]\.json",
 }

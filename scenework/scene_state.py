@@ -101,16 +101,29 @@ def list_states(data_dir, slug):
 
 # --- Answer key of a scene -------------------------------------------------
 
-def write_key(data_dir, slug, scene_id, card, setting, previous_scenes):
-    """Write the answer key: the full card, the setting and the text of earlier scenes for this card."""
+def write_key(data_dir, slug, scene_id, card, setting, previous_scenes, focus=None):
+    """Write the answer key: the full card, the setting, the text of earlier scenes for this card
+    and the user's focus text (None when the scene was not asked for by a focus)."""
     storage.write_json_atomic(storage.scene_key_path(data_dir, slug, scene_id), {
         "schema_version": config.SCHEMA_VERSION, "scene_id": scene_id, "card": card,
-        "setting": setting, "previous_scenes": previous_scenes})
+        "setting": setting, "previous_scenes": previous_scenes, "focus": focus})
 
 
 def load_key(data_dir, slug, scene_id):
-    """Read a scene's answer key. A wrong set of keys is a BookError."""
-    return _read_object(storage.scene_key_path(data_dir, slug, scene_id), config.SCENE_KEY_KEYS)
+    """Read a scene's answer key. A wrong set of keys is a BookError.
+
+    A key written before the focus field existed has the other set of keys and is read with focus None.
+    """
+    path = storage.scene_key_path(data_dir, slug, scene_id)
+    data = storage.read_json(path)
+    if isinstance(data, dict) and set(data) == set(config.SCENE_KEY_KEYS_WITHOUT_FOCUS):
+        logger.debug("scene key %s has no focus field; read as null", scene_id)
+        data = {**data, "focus": None}
+    if not isinstance(data, dict) or set(data) != set(config.SCENE_KEY_KEYS):
+        raise _damaged(path)
+    if data["focus"] is not None and not (isinstance(data["focus"], str) and data["focus"].strip()):
+        raise _damaged(path)
+    return data
 
 
 # --- Pending brief: the one file the scenario writer may write --------------

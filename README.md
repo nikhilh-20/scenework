@@ -27,7 +27,7 @@ The scenes come from your own life. You describe your work (a resume is optional
 
 ## How it works
 
-![How Scenework works: once per book, the book is split into chapters, an analyst subagent per chapter writes concept cards, a script checks each card's quote, and a ranker picks the cards that fit your profile. Each session, a scheduler picks a card, a scenario writer builds a scene, a script checks the brief, you play the scene, a fresh judge grades it, a script checks the judge's quotes, and an ideal writer shows a better version of the conversation.](docs/images/architecture.png)
+![How Scenework works: once per book, the book is split into chapters, an analyst subagent per chapter writes concept cards, a script checks each card's quote, and a ranker puts every card in order, best fit for your profile first. Each session, a scheduler picks a card (or a focus matcher narrows the choice to cards that fit a situation you name), a scenario writer builds a scene, a script checks the brief, you play the scene, a fresh judge grades it, a script checks the judge's quotes, and an ideal writer shows a better version of the conversation.](docs/images/architecture.png)
 
 - **Every card is tied to an exact quote** from the book, and a script checks the quote is really there.
 - **The other person never sees the answer key.** They get only the scene brief: who they are, what they want, what they hide, how they argue, and what would make them give ground or leave.
@@ -73,7 +73,7 @@ EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), be
 
 ![The three profile questions and an example answer](docs/images/step-profile.png)
 
-**5. Wait while it prepares the book.** One subagent reads each chapter and writes concept cards, a script checks every card's quote against the book, and a ranker picks the techniques that fit your life. This happens once per book and can take several minutes, depending on the book's length. When it's done, it lists the techniques it picked and tells you to type `/clear`, then `/practice`.
+**5. Wait while it prepares the book.** One subagent reads each chapter and writes concept cards, a script checks every card's quote against the book, and a ranker puts every technique in order, the ones that fit your life best first. This happens once per book and can take several minutes, depending on the book's length. When it's done, it says how many techniques are in your practice, names the first five, and tells you to type `/clear`, then `/practice`.
 
 **6. Play a scene.** Only the Claude Code window that started the scene (or last resumed it with `/practice`) has its messages recorded and its replies spoken; another window open in the same folder is not recorded, and after `/clear` the window no longer owns the scene. The scene's safety rules (no reading the answer key, no free shell) still apply to every Claude Code window in the folder while a scene is on. Each `/practice` in a fresh session sets up one scene from your own life and plays the other person. Type your lines as you would say them. There is no turn limit: the scene ends when you reach an agreement, when the other person loses patience and leaves, or when you type `stop`. The status line shows how full Claude Code's context is and warns from 65%, when long conversations can start to get worse.
 
@@ -85,7 +85,15 @@ EPUB preferred: a PDF needs bookmarks (chapter entries in the PDF's outline), be
 
 **8. See the better version.** Then it usually shows the same conversation done well, with notes on the lines that matter and, under each better line, what you actually said at that point, like the example at the top of this page. If it can't write one that passes its own check, it says so and skips this step.
 
-**9. Next scene.** Type `/clear`, then `/practice`. The techniques you score lowest on come back sooner. If you close Claude Code in the middle of a scene, `/practice` in the new window picks it back up. Running `/practice` in another window moves the scene to that window.
+**9. Next scene.** Type `/clear`, then `/practice`. A plain `/practice` goes through every technique of the book over time, best first, and none is dropped. A technique you scored below 2 comes back after two other scenes, ahead of techniques you have not tried yet. If you close Claude Code in the middle of a scene, `/practice` in the new window picks it back up. Running `/practice` in another window moves the scene to that window.
+
+**Practise a particular situation.** Add your own words after `/practice` to practise the situation you have in mind instead of the next technique in order:
+
+```
+/practice someone pushes back hard or gives me an ultimatum and I fold
+```
+
+(If the words end in `.epub` or `.pdf`, they are read as the path of a book.) A subagent picks the techniques of the book that would help in that situation, without telling you which, and the scene is built around it: the other person behaves the way you described. If no technique in the book fits, it says so. The words are used for one scene; the next plain `/practice` goes back to the usual order.
 
 The example screenshots are from test runs with an invented profile, shortened to fit. The grade comes from an earlier run of the same scene.
 
@@ -105,7 +113,7 @@ The voice is made on your own computer's processor, with no internet after the d
 
 ### How do I practice negotiation on my own?
 
-Pick a negotiation book you have as an EPUB file or a PDF with bookmarks, run `/practice` with it, and play the scenes. Each scene is one conversation with no turn limit: it lasts until you agree, you stop, or the other person runs out of patience and leaves, with a grade and a better version at the end. The techniques you score lowest on come back sooner.
+Pick a negotiation book you have as an EPUB file or a PDF with bookmarks, run `/practice` with it, and play the scenes. Each scene is one conversation with no turn limit: it lasts until you agree, you stop, or the other person runs out of patience and leaves, with a grade and a better version at the end. Practice goes through every technique of the book, and the ones you score lowest on come back sooner.
 
 ### Can it help me negotiate my salary or ask for a raise?
 

@@ -171,8 +171,8 @@ def test_book_status_with_bad_slug_exits_one(data_dir, capsys):
 
 def test_every_command_comes_from_the_one_table():
     assert set(cli.COMMANDS) == {"split", "cards reset", "cards check", "recall check", "book status",
-                                  "profile check", "profile resume", "ranking reset", "ranking check", "scene prepare",
-                                  "scene check-brief", "scene start", "scene status", "scene abandon",
+                                  "profile check", "profile resume", "ranking reset", "ranking check", "focus reset",
+                                  "focus check", "scene prepare", "scene check-brief", "scene start", "scene status", "scene abandon",
                                   "scene finish", "scene grade", "scene check-ideal", "scene accept-ideal",
                                   "scene overrule", "scene undo",
                                   "practice summary", "book list", "voice on", "voice off", "voice status"}
@@ -181,7 +181,8 @@ def test_every_command_comes_from_the_one_table():
         "recall check": "check the recall", "book status": "read the book status",
         "profile check": "check the profile", "profile resume": "save the resume",
         "ranking reset": "reset the ranking",
-        "ranking check": "check the ranking", "scene prepare": "prepare the scene",
+        "ranking check": "check the ranking", "focus reset": "reset the focus", "focus check": "check the focus",
+        "scene prepare": "prepare the scene",
         "scene check-brief": "check the scene brief", "scene start": "start the scene",
         "scene status": "read the scene status", "scene abandon": "abandon the scene",
         "scene finish": "finish the scene", "scene grade": "grade the scene",

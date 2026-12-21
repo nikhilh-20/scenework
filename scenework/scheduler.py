@@ -22,40 +22,55 @@ def _last_practice_position(grades, card_id):
     return max(position for position, grade in enumerate(grades) if grade["card_id"] == card_id)
 
 
-def _candidate_order(active_ids, grades):
-    """All active cards in the order they should be picked, best candidate first.
+def _scenes_since_latest_grade(grades, card_id):
+    """How many graded scenes (of any card) came after the card's latest grade."""
+    return len(grades) - 1 - _last_practice_position(grades, card_id)
 
-    1. Cards that have no effective grade yet, in rank order.
-    2. Then weak cards: the latest score is below WEAK_SCORE. The card whose
+
+def _is_weak_and_due(grades, card_id):
+    """True if the card's latest score is below WEAK_SCORE and at least WEAK_REPEAT_GAP graded scenes have
+    happened since that grade. A weak card that is not due yet waits, so it is not repeated at once."""
+    weak = _card_scores(grades, card_id)[-1] < config.WEAK_SCORE
+    return weak and _scenes_since_latest_grade(grades, card_id) >= config.WEAK_REPEAT_GAP
+
+
+def _candidate_order(pool_ids, grades):
+    """All cards of the pool in the order they should be picked, best candidate first.
+
+    A book can have many cards, so a weak card must not wait until every
+    ungraded card was practised. The order has three tiers:
+    1. Weak cards that are due: the latest score is below WEAK_SCORE and at
+       least WEAK_REPEAT_GAP other graded scenes came after it. The card whose
        last RECENT_GRADES scores have the lowest mean comes first; ties go to
        the card that is higher in the rank order.
-    3. Then every other card, the one practised longest ago first; ties go to
-       the card that is higher in the rank order.
+    2. Cards that have no effective grade yet, in rank order.
+    3. Every other card (weak but not due yet, and strong cards), the one
+       practised longest ago first; ties go to the card that is higher in the
+       rank order.
     """
+    rank = {card_id: place for place, card_id in enumerate(pool_ids)}
     graded = {grade["card_id"] for grade in grades}
-    ungraded = [card_id for card_id in active_ids if card_id not in graded]
-    rank = {card_id: place for place, card_id in enumerate(active_ids)}
-    practised = [card_id for card_id in active_ids if card_id in graded]
-    weak = [card_id for card_id in practised if _card_scores(grades, card_id)[-1] < config.WEAK_SCORE]
-    strong = [card_id for card_id in practised if card_id not in weak]
-    weak.sort(key=lambda card_id: (_mean_of_recent(_card_scores(grades, card_id)), rank[card_id]))
-    strong.sort(key=lambda card_id: (_last_practice_position(grades, card_id), rank[card_id]))
-    return ungraded + weak + strong
+    ungraded = [card_id for card_id in pool_ids if card_id not in graded]
+    practised = [card_id for card_id in pool_ids if card_id in graded]
+    due = [card_id for card_id in practised if _is_weak_and_due(grades, card_id)]
+    others = [card_id for card_id in practised if card_id not in due]
+    due.sort(key=lambda card_id: (_mean_of_recent(_card_scores(grades, card_id)), rank[card_id]))
+    others.sort(key=lambda card_id: (_last_practice_position(grades, card_id), rank[card_id]))
+    return due + ungraded + others
 
 
-def pick_card(active_ids_in_rank_order, grades, last_card_id):
-    """The id of the card to practise next.
+def pick_card(pool_ids_in_rank_order, grades, last_card_id):
+    """The id of the card to practise next, from the pool (card ids, best first).
 
-    Cards with no effective grade come first, in rank order. If every card has
-    a grade, weak cards (latest score below WEAK_SCORE) come next, the lowest
-    mean of their last RECENT_GRADES scores first, ties in rank order. Then the
-    other cards, the one practised longest ago first, ties in rank order.
+    The order is: weak cards that are due (lowest mean of the last
+    RECENT_GRADES scores first), then cards with no grade (rank order), then
+    every other card (practised longest ago first). See _candidate_order.
     The card of the previous scene (last_card_id) is skipped in favour of the
-    next candidate; it is returned only when it is the single active card.
+    next candidate; it is returned only when it is the single card in the pool.
     """
-    if not active_ids_in_rank_order:
-        raise ValueError("There are no active cards to choose from.")
-    order = _candidate_order(list(active_ids_in_rank_order), grades)
+    if not pool_ids_in_rank_order:
+        raise ValueError("There are no cards to choose from.")
+    order = _candidate_order(list(pool_ids_in_rank_order), grades)
     choices = [card_id for card_id in order if card_id != last_card_id] or order
     logger.debug("pick_card: order %s, last card %s, picked %s", order, last_card_id, choices[0])
     return choices[0]

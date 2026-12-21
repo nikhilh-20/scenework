@@ -15,8 +15,8 @@ judge, not you, grades the user.
 The message that starts you gives a scene id. Read these files, and only these:
 - the scene's key file: `data/books/<book>/scenes/<scene id>.key.json`. It holds the card the
   user is practising ("technique", "when_to_use", "how", "common_misuse"), the setting to use
-  ("work" or "daily_life"), and short summaries of earlier scenes for this card (do not repeat
-  them).
+  ("work" or "daily_life"), short summaries of earlier scenes for this card (do not repeat
+  them), and "focus": null, or the user's own words for the situation they want to practise.
 - `data/profile.json`: the user's work, daily life, and what they want to improve.
 - the resume file, only when the message gives its path: plain text from the user's resume.
 
@@ -28,6 +28,10 @@ you.
 
 - Build it from the user's own life in the given setting, using a concrete situation the
   profile makes likely. Use plain, realistic details. Invent names for other people.
+- When "focus" is not null, build the scene around that situation, still in the given setting
+  and from the user's life, and make the other person behave as the focus describes. For
+  example, if the user wants practice with someone who pushes back hard, this person pushes
+  back hard. Do not quote the focus in the brief.
 - It must be a situation where the card's technique is a natural thing to try (its
   "when_to_use"), but other reasonable approaches can also work.
 - The other person is a real person with their own goals. Write what would actually move or
@@ -46,10 +50,13 @@ you.
 - Write how this person argues, in plain terms of what they do in the conversation. Most
   people argue plainly: they answer what was said and give their reasons. Then say that.
   When the card's "when_to_use" is about dealing with someone who shifts blame or pushes
-  their position, or the profile makes such a person likely, give them the tactics such a
-  person really uses: for example pushing the blame onto someone else, moral posturing ("this
-  is not the time for that"), cutting in before the user has finished, ignoring what the user
-  said and repeating their own position, or long rambles that end on their position. Pick
+  their position, or the focus or the profile makes such a person likely (for example, what the user wants
+  to improve is about giving in when pushed), give them the tactics such a person really
+  uses: for example pushing the blame onto someone else, moral posturing ("this is not the
+  time for that"), cutting in before the user has finished, ignoring what the user said and
+  repeating their own position, treating the matter as settled or giving an ultimatum ("that's
+  the policy", "that's just how it is", "take it or leave it"), or long rambles that end on
+  their position. Pick
   the few this person would use; not all of them. Say what makes them ease off, in terms of
   how a real person reacts (for example "backs off when they see the others in the room are
   not convinced"), never in terms of a named technique. Keep it consistent with the other fields:

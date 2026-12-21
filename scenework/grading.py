@@ -164,7 +164,7 @@ def _card_summary(card_id, technique, scores):
 
 
 def practice_summary(data_dir, slug):
-    """For each card chosen for practice, in rank order, how its practice has gone (effective grades only)."""
+    """For each card in the practice order (best first), how its practice has gone (effective grades only)."""
     require_no_scene(data_dir)
     storage.read_book_manifest(data_dir, slug)
     if not storage.ranking_path(data_dir, slug).is_file():
@@ -174,5 +174,5 @@ def practice_summary(data_dir, slug):
     for grade in history.effective_grades(data_dir, slug):
         scores.setdefault(grade["card_id"], []).append(grade["score"])
     cards = [_card_summary(card_id, techniques[card_id], scores.get(card_id, []))
-             for card_id in scenes.active_card_ids(data_dir, slug)]
+             for card_id in scenes.practice_card_ids(data_dir, slug)]
     return {"book": slug, "cards": cards}

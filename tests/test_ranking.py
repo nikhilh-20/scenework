@@ -56,14 +56,14 @@ def accepted_reply(book):
 def test_a_valid_reply_writes_the_ranking(book):
     accepted_reply(book)
     result = ranking.check_ranking(book, SLUG, 1)
-    assert result == {"status": "accepted", "attempt": 1, "active": ["c01-01", "c01-02"],
-                      "active_techniques": ["Technique c01-01", "Technique c01-02"], "problems": []}
+    assert result == {"status": "accepted", "attempt": 1,
+                      "practice_order": ["Technique c01-01", "Technique c01-02"], "problems": []}
     saved = saved_ranking(book)
     assert saved["schema_version"] == 1
     assert saved["profile_sha256"] == storage.sha256_file(storage.profile_path(book))
     assert saved["cards_sha256"] == storage.sha256_files(storage.card_file_paths(book, SLUG))
     assert [(g["primary"], g["score"]) for g in saved["groups"]] == [("c01-01", 9), ("c01-02", 3)]
-    assert saved["active"] == ["c01-01", "c01-02"]
+    assert "active" not in saved and set(saved) == {"schema_version", "profile_sha256", "cards_sha256", "groups"}
     assert saved["groups"][0]["duplicates"] == ["c02-01"]
 
 
@@ -72,7 +72,7 @@ def test_the_accepted_result_is_logged(book):
     ranking.check_ranking(book, SLUG, 1)
     [record] = check_records(book, "ranking_result")
     assert record["status"] == "accepted" and record["attempt"] == 1 and record["groups"] == 2
-    assert record["active"] == ["c01-01", "c01-02"] and "time" in record
+    assert record["practice_order"] == ["c01-01", "c01-02"] and "time" in record
     assert check_records(book, "ranking_problem") == []
 
 
@@ -93,46 +93,69 @@ def test_equal_score_and_relevance_fall_back_to_primary_id(book):
     assert [g["primary"] for g in saved_ranking(book)["groups"]] == ["c01-01", "c01-02", "c02-01"]
 
 
-def test_a_group_with_relevance_zero_is_never_active_even_with_a_high_score(book):
+def test_a_group_with_relevance_zero_stays_in_the_practice_order(book):
     write_ranking_reply(book, SLUG, 1, [group("c01-01", centrality=5, relevance=0, quote=""),
                                          group("c01-02", centrality=0, relevance=1),
                                          group("c02-01", centrality=0, relevance=0, quote="")])
     result = ranking.check_ranking(book, SLUG, 1)
     saved = saved_ranking(book)
     assert [g["primary"] for g in saved["groups"]] == ["c01-01", "c01-02", "c02-01"]
-    assert result["active"] == saved["active"] == ["c01-02"]
+    assert result["practice_order"] == ["Technique c01-01", "Technique c01-02", "Technique c02-01"]
 
 
-def test_all_groups_relevance_zero_gives_no_active_cards(book):
+def test_all_groups_relevance_zero_still_gives_a_practice_order(book):
     write_ranking_reply(book, SLUG, 1, [group("c01-01", ["c01-02", "c02-01"], relevance=0, quote="")])
-    assert ranking.check_ranking(book, SLUG, 1)["active"] == []
+    assert ranking.check_ranking(book, SLUG, 1)["practice_order"] == ["Technique c01-01"]
 
 
-def test_only_the_top_twelve_groups_are_active(big_book):
+def test_every_group_is_in_the_practice_order_with_no_cut_off(big_book):
     data_dir, ids = big_book
-    # Card n gets centrality/relevance so that a lower n scores higher; ties are avoided.
     groups = [group(card_id, centrality=5 if n < 10 else 4, relevance=5 if n % 2 == 0 else 3)
               for n, card_id in enumerate(ids)]
     write_ranking_reply(data_dir, SLUG, 1, groups)
     result = ranking.check_ranking(data_dir, SLUG, 1)
     saved = saved_ranking(data_dir)
-    assert len(saved["groups"]) == 20 and len(saved["active"]) == config.ACTIVE_CARD_COUNT == 12
-    assert saved["active"] == [g["primary"] for g in saved["groups"][:12]]
-    assert result["active"] == saved["active"]
+    assert len(saved["groups"]) == 20 and len(result["practice_order"]) == 20
+    assert result["practice_order"] == [f"Technique {g['primary']}" for g in saved["groups"]]
+    assert "active" not in saved
 
 
-def test_relevance_zero_groups_do_not_use_up_active_places(big_book):
-    data_dir, ids = big_book
-    groups = [group(card_id, centrality=5, relevance=0, quote="") if n < 15 else group(card_id)
-              for n, card_id in enumerate(ids)]
-    write_ranking_reply(data_dir, SLUG, 1, groups)
-    ranking.check_ranking(data_dir, SLUG, 1)
-    assert saved_ranking(data_dir)["active"] == sorted(ids[15:])
+def test_the_practice_order_has_the_primary_of_each_group_not_its_duplicates(book):
+    write_ranking_reply(book, SLUG, 1, [group("c01-01", ["c01-02"], centrality=5), group("c02-01", centrality=1)])
+    result = ranking.check_ranking(book, SLUG, 1)
+    assert result["practice_order"] == ["Technique c01-01", "Technique c02-01"]
 
 
-def test_fewer_groups_than_the_active_count(book):
-    write_ranking_reply(book, SLUG, 1, [group("c01-01", ["c01-02", "c02-01"])])
-    assert ranking.check_ranking(book, SLUG, 1)["active"] == ["c01-01"]
+def test_read_groups_returns_the_groups_best_first_and_ignores_an_old_active_list(book):
+    accepted_reply(book)
+    ranking.check_ranking(book, SLUG, 1)
+    saved = saved_ranking(book)
+    saved["active"] = ["c01-02"]            # a ranking.json made before the whole book was practised
+    storage.write_json_atomic(storage.ranking_path(book, SLUG), saved)
+    assert [g["primary"] for g in ranking.read_groups(book, SLUG)] == ["c01-01", "c01-02"]
+
+
+@pytest.mark.parametrize("content", [[], "x", {"groups": "c01-01"}, {"groups": ["c01-01"]},
+                                     {"groups": [{"primary": 5, "duplicates": []}]},
+                                     {"groups": [{"primary": "c01-01"}]},
+                                     {"groups": [{"primary": "c01-01", "duplicates": "c01-02"}]},
+                                     {"groups": [{"primary": "c01-01", "duplicates": [3]}]}, {}])
+def test_read_groups_rejects_a_damaged_file(book, content):
+    storage.write_json_atomic(storage.ranking_path(book, SLUG), content)
+    with pytest.raises(BookError, match="damaged"):
+        ranking.read_groups(book, SLUG)
+
+
+def test_require_current_names_what_is_wrong(book):
+    with pytest.raises(BookError, match="ranking for this book is missing"):
+        ranking.require_current(book, SLUG)
+    accepted_reply(book)
+    ranking.check_ranking(book, SLUG, 1)
+    ranking.require_current(book, SLUG)
+    write_profile(book, {"work": "a different job entirely, with new words", "daily_life": "x y z",
+                         "improve": "p q r"})
+    with pytest.raises(BookError, match="out of date"):
+        ranking.require_current(book, SLUG)
 
 
 def test_a_new_accepted_ranking_supersedes_the_old_one(book):
@@ -152,7 +175,7 @@ def test_a_new_accepted_ranking_supersedes_the_old_one(book):
 def test_a_bad_reply_gives_retry_and_logs_each_problem(book):
     write_ranking_reply(book, SLUG, 1, [group("c01-01", centrality=9, quote="made up words here")])
     result = ranking.check_ranking(book, SLUG, 1)
-    assert result["status"] == "retry" and result["attempt"] == 1 and result["active"] == []
+    assert result["status"] == "retry" and result["attempt"] == 1 and result["practice_order"] == []
     assert len(result["problems"]) == 3     # centrality, quote, missing ids
     logged = [r["problem"] for r in check_records(book, "ranking_problem")]
     assert logged == result["problems"]
@@ -247,15 +270,14 @@ def test_cards_files_that_hold_no_cards_are_an_error_before_any_attempt_is_used(
     assert check_records(data_dir) == []
 
 
-def test_active_techniques_follow_the_order_of_the_active_ids_and_are_empty_on_retry(book):
+def test_practice_order_follows_the_ranking_and_is_empty_on_retry(book):
     write_ranking_reply(book, SLUG, 1, [group("c01-01", centrality=1), group("c01-02", centrality=5),
                                          group("c02-01", centrality=3, relevance=0, quote="")])
     result = ranking.check_ranking(book, SLUG, 1)
-    assert result["active"] == ["c01-02", "c01-01"]
-    assert result["active_techniques"] == ["Technique c01-02", "Technique c01-01"]
+    assert result["practice_order"] == ["Technique c01-02", "Technique c01-01", "Technique c02-01"]
     write_ranking_reply(book, SLUG, 2, [group("c01-01")])
     retry = ranking.check_ranking(book, SLUG, 2)
-    assert retry["active"] == [] and retry["active_techniques"] == []
+    assert retry["practice_order"] == []
 
 
 # --- reset ---------------------------------------------------------------------------------------------------
